@@ -1,0 +1,59 @@
+# PR마다 JVM 단위 테스트와 릴리스 태그 스크립트 테스트를 돌린다.
+# 네이티브 라이브러리·APK는 빌드하지 않는다(android-release.yml 이 main 푸시 때 한다).
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLATFORM_PACKAGE: platforms;android-37.0
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gradle 빌드에 필요한 서브모듈만 받는다.
+      - name: Checkout Gradle submodules
+        run: |
+          git submodule update --init --depth 1 \
+            third_party/ChipTextField third_party/compose-sonner third_party/secret-service
+
+      - name: Next-tag script test
+        run: bash .github/scripts/next-tag.test.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # android 플러그인을 쓰는 모듈의 Gradle 구성에 compileSdk 플랫폼이 필요하다.
+      - name: Install Android platform
+        run: |
+          set -eu
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --install "cmdline-tools;latest" > /dev/null
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "${PLATFORM_PACKAGE}" > /dev/null
+
+      - name: JVM unit tests
+        run: ./gradlew :komelia-domain:core:jvmTest :komelia-ui:jvmTest --no-daemon --continue
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
