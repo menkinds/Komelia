@@ -38,6 +38,7 @@ import snd.komelia.ui.platform.PlatformType.DESKTOP
 import snd.komelia.ui.platform.WindowSizeClass.COMPACT
 import snd.komelia.ui.platform.WindowSizeClass.MEDIUM
 import snd.komelia.ui.reader.image.PageMetadata
+import snd.komelia.ui.bookmarks.ReaderBookmarkButton
 import snd.komelia.ui.reader.image.ReaderState
 import snd.komelia.ui.reader.image.ScreenScaleState
 import snd.komelia.ui.pages.TextAwareAutoTurnSettingsPanel
@@ -123,6 +124,7 @@ fun BoxScope.SettingsOverlay(
             onFlashWithChange = commonReaderState::onFlashWithChange,
 
             onBackPress = onBackPress,
+            bookmarkButton = { ReaderBookmarkButton(commonReaderState, pagedReaderState) },
         )
     } else {
         SettingsSideMenuOverlay(
@@ -166,6 +168,7 @@ fun BoxScope.SettingsOverlay(
 
             onBackPress = onBackPress,
             onShowHelpMenu = { ohShowHelpDialogChange(true) },
+            bookmarkButton = { ReaderBookmarkButton(commonReaderState, pagedReaderState) },
         )
     }
     when (readerType) {

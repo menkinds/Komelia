@@ -135,6 +135,7 @@ fun BottomSheetSettingsOverlay(
     pagedReaderState: PagedReaderState,
     continuousReaderState: ContinuousReaderState,
     onBackPress: () -> Unit,
+    bookmarkButton: @Composable () -> Unit,
 ) {
 
     val windowWidth = LocalWindowWidth.current
@@ -179,6 +180,7 @@ fun BottomSheetSettingsOverlay(
                 )
             }
         }
+        bookmarkButton()
         FilledIconButton(
             onClick = { showSettingsDialog = true },
             modifier = Modifier.size(46.dp)

@@ -41,6 +41,7 @@ class ExposedSettingsRepository(database: Database) : ExposedRepository(database
                 it[updateDismissedVersion] = settings.updateDismissedVersion?.toString()
                 it[restrictedLibraryIds] = settings.restrictedLibraryIds.joinToString(",")
                 it[librarySeriesFilter] = settings.librarySeriesFilter
+                it[bookmarksCache] = settings.bookmarksCache
             }
         }
     }
@@ -63,6 +64,7 @@ class ExposedSettingsRepository(database: Database) : ExposedRepository(database
             restrictedLibraryIds = get(AppSettingsTable.restrictedLibraryIds)
                 .split(",").filter { it.isNotBlank() }.toSet(),
             librarySeriesFilter = get(AppSettingsTable.librarySeriesFilter),
+            bookmarksCache = get(AppSettingsTable.bookmarksCache),
             updateDismissedVersion = get(AppSettingsTable.updateDismissedVersion)
                 ?.let { AppVersion.fromString(it) },
         )

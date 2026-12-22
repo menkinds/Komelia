@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import snd.komelia.komga.api.model.KomeliaBook
 import snd.komelia.komga.api.model.KomeliaSeries
 import snd.komelia.ui.book.BookViewModel
+import snd.komelia.ui.bookmarks.BookmarksViewModel
 import snd.komelia.ui.collection.CollectionViewModel
 import snd.komelia.ui.color.ColorCorrectionViewModel
 import snd.komelia.ui.common.menus.bulk.BookBulkActions
@@ -234,8 +235,15 @@ class ViewModelFactory(
             upscaler = dependencies.upscaler,
             bookSiblingsContext = bookSiblingsContext,
             markReadProgress = markReadProgress,
+            bookmarkStore = dependencies.bookmarkStore,
         )
     }
+
+    fun getBookmarksViewModel() = BookmarksViewModel(
+        store = dependencies.bookmarkStore,
+        appNotifications = dependencies.appNotifications,
+        lockState = dependencies.adultLockState,
+    )
 
     fun getLoginViewModel(): LoginViewModel {
         return LoginViewModel(

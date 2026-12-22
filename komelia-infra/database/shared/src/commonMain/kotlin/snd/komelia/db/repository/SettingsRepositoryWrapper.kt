@@ -119,4 +119,12 @@ class SettingsRepositoryWrapper(
         wrapper.transform { it.copy(librarySeriesFilter = filterJson) }
     }
 
+    override fun getBookmarksCache(): Flow<String> {
+        return wrapper.state.map { it.bookmarksCache }.distinctUntilChanged()
+    }
+
+    override suspend fun putBookmarksCache(cacheJson: String) {
+        wrapper.transform { it.copy(bookmarksCache = cacheJson) }
+    }
+
 }

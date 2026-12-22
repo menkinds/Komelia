@@ -782,4 +782,12 @@
     <string name="login_cf_access">Cloudflare Access</string>
     <string name="login_cf_access_client_id">CF Access Client ID</string>
     <string name="login_cf_access_client_secret">CF Access Client Secret</string>
+    <string name="navbar_bookmarks">Bookmarks</string>
+    <string name="bookmarks_empty">No bookmarks yet</string>
+    <string name="bookmarks_load_failed">Could not load bookmarks</string>
+    <string name="bookmarks_page">Page %1$d</string>
+    <string name="bookmarks_add">Add bookmark</string>
+    <string name="bookmarks_remove">Remove bookmark</string>
+    <string name="bookmarks_offline">Bookmarks can only be changed while connected to the server</string>
+    <string name="bookmarks_unsupported">This Komga server is too old for bookmarks. Update Komga to use them</string>
 </resources>

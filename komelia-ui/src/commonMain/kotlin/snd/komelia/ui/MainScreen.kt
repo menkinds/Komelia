@@ -1,6 +1,6 @@
 package snd.komelia.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.Search
@@ -53,6 +54,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.CurrentScreen
 import cafe.adriel.voyager.navigator.Navigator
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.Res
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.navbar_bookmarks
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.navbar_home
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.navbar_libraries
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.navbar_search
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import snd.komelia.ui.book.bookScreen
+import snd.komelia.ui.bookmarks.BookmarksScreen
 import snd.komelia.ui.home.HomeScreen
 import snd.komelia.ui.library.LibraryScreen
 import snd.komelia.ui.platform.PlatformType.DESKTOP
@@ -175,6 +178,7 @@ class MainScreen(
                 BottomNavigationBar(
                     navigator = navigator,
                     toggleLibrariesDrawer = { coroutineScope.launch { vm.toggleNavBar() } },
+                    onLibrariesLongClick = rememberRestrictedLibrariesToggle(vm),
                     modifier = Modifier
                 )
             },
@@ -218,6 +222,7 @@ class MainScreen(
     private fun BottomNavigationBar(
         navigator: Navigator,
         toggleLibrariesDrawer: () -> Unit,
+        onLibrariesLongClick: () -> Unit,
         modifier: Modifier
     ) {
         Surface(
@@ -233,6 +238,7 @@ class MainScreen(
                         text = stringResource(Res.string.navbar_libraries),
                         icon = Icons.Default.LocalLibrary,
                         onClick = { toggleLibrariesDrawer() },
+                        onLongClick = onLibrariesLongClick,
                         isSelected = false,
                         modifier = Modifier.weight(1f)
                     )
@@ -245,6 +251,13 @@ class MainScreen(
                         modifier = Modifier.weight(1f)
                     )
 
+                    CompactNavButton(
+                        text = stringResource(Res.string.navbar_bookmarks),
+                        icon = Icons.Default.Bookmarks,
+                        onClick = { if (navigator.lastItem !is BookmarksScreen) navigator.push(BookmarksScreen()) },
+                        isSelected = navigator.lastItem is BookmarksScreen,
+                        modifier = Modifier.weight(1f)
+                    )
 
                     CompactNavButton(
                         text = stringResource(Res.string.navbar_search),
@@ -274,7 +287,8 @@ class MainScreen(
         icon: ImageVector,
         onClick: () -> Unit,
         isSelected: Boolean,
-        modifier: Modifier
+        modifier: Modifier,
+        onLongClick: (() -> Unit)? = null,
     ) {
         Surface(
             modifier = modifier,
@@ -284,13 +298,13 @@ class MainScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .clickable { onClick() }
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                     .cursorForHand()
                     .padding(5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(icon, null)
-                Text(text, style = MaterialTheme.typography.bodySmall)
+                Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
         }
     }
@@ -324,6 +338,20 @@ class MainScreen(
             onSettingsClick = { navigator.parent!!.push(SettingsScreen()) },
             taskQueueStatus = vm.komgaTaskQueueStatus.collectAsState().value
         )
+    }
+
+    /** Shows (after authentication) or hides the restricted libraries, without opening the selection. */
+    @Composable
+    private fun rememberRestrictedLibrariesToggle(vm: MainScreenViewModel): () -> Unit {
+        val lockState = vm.adultLockState
+        val unlockRequest = rememberAdultUnlockRequest(lockState) {}
+        return {
+            when {
+                lockState.libraryIds.value.isEmpty() -> Unit
+                lockState.unlocked.value -> lockState.lock()
+                else -> unlockRequest()
+            }
+        }
     }
 
     /**

@@ -137,6 +137,7 @@ fun SettingsSideMenuOverlay(
 
     onBackPress: () -> Unit,
     onShowHelpMenu: () -> Unit,
+    bookmarkButton: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Spacer(
@@ -165,6 +166,7 @@ fun SettingsSideMenuOverlay(
                     Text(stringResource(Res.string.reader_close_book))
                 }
                 Spacer(Modifier.weight(1f))
+                bookmarkButton()
                 IconButton(onClick = { onShowHelpMenu() }) { Icon(Icons.AutoMirrored.Default.Help, null) }
             }
             if (book != null) {
