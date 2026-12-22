@@ -24,6 +24,7 @@ object AppSettingsTable : Table("AppSettings") {
     // comma separated library ids. Old single id column fork_restricted_library_id is not used since V17
     val restrictedLibraryIds = text("fork_restricted_library_ids")
     val librarySeriesFilter = text("fork_library_series_filter")
+    val bookmarksCache = text("fork_bookmarks_cache")
 
     override val primaryKey = PrimaryKey(version)
 }

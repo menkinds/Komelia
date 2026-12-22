@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import snd.komelia.AppNotifications
+import snd.komelia.bookmarks.BookmarkStore
 import snd.komelia.color.repository.BookColorCorrectionRepository
 import snd.komelia.image.BookImageLoader
 import snd.komelia.image.KomeliaUpscaler
@@ -52,6 +53,7 @@ class ReaderViewModel(
     private val onnxRuntime: OnnxRuntime?,
     private val upscaler: KomeliaUpscaler?,
     val colorCorrectionIsActive: Flow<Boolean>,
+    bookmarkStore: BookmarkStore,
 ) : ScreenModel {
     val screenScaleState = ScreenScaleState()
     private val pageChangeFlow = MutableSharedFlow<Unit>(
@@ -84,6 +86,7 @@ class ReaderViewModel(
         bookSiblingsContext = bookSiblingsContext,
         colorCorrectionRepository = colorCorrectionRepository,
         pageChangeFlow = pageChangeFlow,
+        bookmarkStore = bookmarkStore,
     )
 
     val pagedReaderState = PagedReaderState(
@@ -106,12 +109,12 @@ class ReaderViewModel(
         screenScaleState = screenScaleState,
     )
 
-    suspend fun initialize(bookId: KomgaBookId) {
+    suspend fun initialize(bookId: KomgaBookId, startPage: Int? = null) {
         val currentState = readerState.state.value
         if (currentState is LoadState.Success || currentState == LoadState.Loading) return
 
         onnxRuntimeSettingsState?.initialize()
-        readerState.initialize(bookId)
+        readerState.initialize(bookId, startPage)
         screenScaleState.areaSize.takeWhile { it == IntSize.Zero }.collect()
 
         readerState.readerType.onEach {

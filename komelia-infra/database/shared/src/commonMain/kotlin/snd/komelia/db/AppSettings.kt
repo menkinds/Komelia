@@ -24,4 +24,6 @@ data class AppSettings(
     val restrictedLibraryIds: Set<String> = emptySet(),
     // JSON of the shared library series sort/filter set. Empty string = defaults
     val librarySeriesFilter: String = "",
+    // JSON of the last loaded bookmarks. Empty string = none
+    val bookmarksCache: String = "",
 )

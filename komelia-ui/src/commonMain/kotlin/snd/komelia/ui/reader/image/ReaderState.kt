@@ -7,14 +7,19 @@ import io.ktor.client.plugins.*
 import io.ktor.http.HttpStatusCode.Companion.NotFound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import snd.komelia.AppNotification
 import snd.komelia.AppNotifications
+import snd.komelia.bookmarks.BookmarkStore
+import snd.komelia.bookmarks.PageBookmark
+import snd.komelia.bookmarks.toPageBookmark
 import snd.komelia.color.repository.BookColorCorrectionRepository
 import snd.komelia.image.ReaderImage.PageId
 import snd.komelia.image.BookImageLoader
@@ -33,6 +38,7 @@ import snd.komelia.settings.model.ReaderType
 import snd.komelia.ui.BookSiblingsContext
 import snd.komelia.ui.LoadState
 import snd.komelia.ui.MainScreen
+import snd.komelia.ui.bookmarks.addBookmarkError
 import snd.komelia.ui.oneshot.OneshotScreen
 import snd.komelia.ui.platform.CommonParcelable
 import snd.komelia.ui.platform.CommonParcelize
@@ -43,6 +49,7 @@ import snd.komelia.ui.pages.TextAwareAutoTurnState
 import snd.komga.client.book.KomgaBookId
 import snd.komga.client.book.KomgaBookReadProgressUpdateRequest
 import snd.komga.client.common.KomgaReadingDirection
+import kotlin.time.Clock
 
 typealias SpreadIndex = Int
 
@@ -60,6 +67,7 @@ class ReaderState(
     private val bookSiblingsContext: BookSiblingsContext,
     private val colorCorrectionRepository: BookColorCorrectionRepository,
     val pageChangeFlow: SharedFlow<Unit>,
+    val bookmarkStore: BookmarkStore,
 ) {
     private val previewLoadScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob())
     val state = MutableStateFlow<LoadState<Unit>>(LoadState.Uninitialized)
@@ -72,6 +80,7 @@ class ReaderState(
     val imageStretchToFit = MutableStateFlow(true)
     val cropBorders = MutableStateFlow(false)
     val readProgressPage = MutableStateFlow(1)
+    val bookmarkSaving = MutableStateFlow(false)
 
     val upsamplingMode = MutableStateFlow(UpsamplingMode.NEAREST)
     val downsamplingKernel = MutableStateFlow(ReduceKernel.NEAREST)
@@ -92,7 +101,8 @@ class ReaderState(
     val showProgressBar = MutableStateFlow(false)
     val pixelDensity = MutableStateFlow<Density?>(null)
 
-    suspend fun initialize(bookId: KomgaBookId) {
+    /** @param startPage page to open instead of the last read page */
+    suspend fun initialize(bookId: KomgaBookId, startPage: Int? = null) {
         upsamplingMode.value = readerSettingsRepository.getUpsamplingMode().first()
         downsamplingKernel.value = readerSettingsRepository.getDownsamplingKernel().first()
         linearLightDownsampling.value = readerSettingsRepository.getLinearLightDownsampling().first()
@@ -133,6 +143,7 @@ class ReaderState(
 
             val bookProgress = newBook.readProgress
             readProgressPage.value = when {
+                startPage != null && bookPages.isNotEmpty() -> startPage.coerceIn(1, bookPages.size)
                 bookProgress == null || bookProgress.completed -> 1
                 else -> bookProgress.page
             }
@@ -253,6 +264,24 @@ class ReaderState(
                     KomgaBookReadProgressUpdateRequest(page)
                 )
                 SeriesRatingPrompts.onBookProgress(bookApi, seriesApi, appNotifications, currentBook, page)
+            }
+        }
+    }
+
+    /** Removes the bookmarks in [saved] or, if there are none, adds one for [page] */
+    fun onBookmarkToggle(book: KomeliaBook, page: Int, saved: List<PageBookmark>) {
+        if (!bookmarkSaving.compareAndSet(expect = false, update = true)) return
+        stateScope.launch {
+            // finish the request even if the reader is closed right after the tap
+            withContext(NonCancellable) {
+                try {
+                    if (saved.isEmpty()) bookmarkStore.add(book.toPageBookmark(page, Clock.System.now().toEpochMilliseconds()))
+                    else bookmarkStore.remove(saved)
+                } catch (e: Exception) {
+                    appNotifications.addBookmarkError(e)
+                } finally {
+                    bookmarkSaving.value = false
+                }
             }
         }
     }

@@ -83,6 +83,8 @@ class ImageReaderScreen(
     private val markReadProgress: Boolean = true,
     /** library of the book if the opener knew it, so the lock applies while the book is still loading */
     private val libraryIdHint: KomgaLibraryId? = null,
+    /** page to open instead of the last read page (bookmark) */
+    private val startPage: Int? = null,
 ) : Screen {
 
     @Composable
@@ -101,9 +103,11 @@ class ImageReaderScreen(
         //FIXME: do outside of composition? No proper multiplatform way to do it in viewmodel
         // restore current book when app process is killed in background on Android
         var currentBookId by rememberSaveable { mutableStateOf(bookId.value) }
+        // only for the first load: a restored process continues at the last read page
+        var pendingStartPage by rememberSaveable { mutableStateOf(startPage) }
         LaunchedEffect(Unit) {
             val bookId = KomgaBookId(currentBookId)
-            vm.initialize(bookId)
+            vm.initialize(bookId, pendingStartPage)
             val book = vm.readerState.booksState.value?.currentBook
             if (book != null && book.media.mediaProfile != DIVINA && book.media.mediaProfile != PDF) {
                 navigator.replace(
@@ -115,7 +119,10 @@ class ImageReaderScreen(
                 )
             }
             vm.readerState.booksState.filterNotNull()
-                .collect { currentBookId = it.currentBook.id.value }
+                .collect {
+                    currentBookId = it.currentBook.id.value
+                    pendingStartPage = null
+                }
         }
 
         val vmState = vm.readerState.state.collectAsState(Dispatchers.Main.immediate)
@@ -126,7 +133,7 @@ class ImageReaderScreen(
         val reloadEvents = LocalReloadEvents.current
         LaunchedEffect(Unit) {
             reloadEvents.collect {
-                if (vm.readerState.state.value is LoadState.Error) vm.initialize(KomgaBookId(currentBookId))
+                if (vm.readerState.state.value is LoadState.Error) vm.initialize(KomgaBookId(currentBookId), pendingStartPage)
             }
         }
 
@@ -147,7 +154,7 @@ class ImageReaderScreen(
                 is LoadState.Error -> ErrorContent(
                     exception = result.exception,
                     onExit = { onExit(navigator, currentBook) },
-                    onReload = { coroutineScope.launch { vm.initialize(bookId) } }
+                    onReload = { coroutineScope.launch { vm.initialize(bookId, pendingStartPage) } }
                 )
 
                 LoadState.Loading, LoadState.Uninitialized -> LoadIndicator()

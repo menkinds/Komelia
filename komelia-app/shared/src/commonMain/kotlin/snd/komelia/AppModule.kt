@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,6 +41,9 @@ import snd.komelia.api.RemoteSeriesApi
 import snd.komelia.api.RemoteSettingsApi
 import snd.komelia.api.RemoteTaskApi
 import snd.komelia.api.RemoteUserApi
+import snd.komelia.bookmarks.BookmarkAccount
+import snd.komelia.bookmarks.BookmarkStore
+import snd.komelia.bookmarks.KomgaBookmarkApi
 import snd.komelia.http.ApiKeyStore
 import snd.komelia.http.RememberMePersistingCookieStore
 import snd.komelia.image.BookImageLoader
@@ -174,6 +179,20 @@ abstract class AppModule {
         }
 
 
+        val bookmarkStore = BookmarkStore(
+            api = KomgaBookmarkApi(komgaClientFactoryNoCache.ktor()),
+            readCache = { appRepositories.settingsRepository.getBookmarksCache().first() },
+            writeCache = appRepositories.settingsRepository::putBookmarksCache,
+            account = { currentUserFlow.value?.let { BookmarkAccount(currentServerUrl.value, it.id.value) } },
+            isOffline = { isOffline.value },
+        )
+        initScope.launch {
+            // errors are reported when the bookmarks are opened or changed
+            combine(currentUserFlow.map { it?.id }, currentServerUrl, isOffline) { user, url, offline ->
+                Triple(user, url, offline)
+            }.distinctUntilChanged().collect { runCatching { bookmarkStore.refresh() } }
+        }
+
         val colorCorrectionStep = ColorCorrectionStep(appRepositories.bookColorCorrectionRepository)
         val imagePipeline = createImagePipeline(
             cropBorders = appRepositories.imageReaderSettingsRepository.getCropBorders().stateIn(initScope),
@@ -240,6 +259,7 @@ abstract class AppModule {
             upscaler = upscaler,
             offlineDependencies = offlineModule,
             adultLockState = adultLockState,
+            bookmarkStore = bookmarkStore,
         )
         afterInit(dependencies)
         return dependencies

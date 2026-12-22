@@ -45,4 +45,8 @@ interface CommonSettingsRepository {
 
     fun getLibrarySeriesFilter(): Flow<String>
     suspend fun putLibrarySeriesFilter(filterJson: String)
+
+    /** last bookmark list loaded from the server, see BookmarkStore */
+    fun getBookmarksCache(): Flow<String>
+    suspend fun putBookmarksCache(cacheJson: String)
 }
