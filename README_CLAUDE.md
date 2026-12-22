@@ -1,17 +1,15 @@
 # README_CLAUDE.md (인계)
 
 
-## 현재 상태 (2026-11-02 일일 정리, KST)
-- 2026-12-22: 하단 Libraries 탭 꾹 누르기로 19+ 바로 표시(지문)/숨김, 왼쪽 상단 Libraries 꾹은 기존 선택창 그대로. 페이지 북마크 추가: 리더 상단 바 버튼, 하단 Bookmarks 탭(Home과 Search 사이). 북마크는 Komga 사용자 설정(`/api/v1/client-settings/user`, 키 `pages.bookmark.<책 id 소문자>.<페이지>`)에 저장, 마지막 목록은 DB V22(`fork_bookmarks_cache`)에 캐시(오프라인은 읽기만). 이미지·PDF 책만. 설계: `docs/superpowers/specs/2026-12-22-page-bookmarks-and-lock-toggle-design.md`. core·ui JVM 테스트와 shared Android 컴파일 통과. 실기기와 실제 Komga 서버(버전 지원 여부)는 미확인.
+## 현재 상태
+- 2026-12-22: 하단 Libraries 탭 꾹 누르기로 19+ 바로 표시(지문)/숨김, 왼쪽 상단 Libraries 꾹은 기존 선택창 그대로. 페이지 북마크 추가: 리더 상단 바 버튼, 하단 Bookmarks 탭(Home과 Search 사이). 북마크는 Komga 사용자 설정(`/api/v1/client-settings/user`, 키 `pages.bookmark.<책 id 소문자>.<페이지>`)에 저장, 마지막 목록은 DB V22(`fork_bookmarks_cache`)에 캐시(오프라인은 읽기만). 이미지·PDF 책만. 설계: `docs/superpowers/specs/2026-12-22-page-bookmarks-and-lock-toggle-design.md`. core·ui JVM 테스트와 shared Android 컴파일 통과. 실기기와 실제 Komga 서버(버전 지원 여부)는 미확인. PR #39 병합(main a92fa11) → android-release 성공, 릴리스 v0.2.24.
 - 2026-11-27: PR #36 병합(main 1194568) → android-release #32 성공(14:52 UTC). 리더를 열 때마다 뜨던 `Paged / Left to right` 같은 모드·방향 알림 제거(`reader/image/common/ReaderContent.kt`의 `ReaderTypeNotification` 호출·함수와 그 함수만 쓰던 import 8개, -47줄). 모드·방향 동작은 그대로. `:komelia-ui:compileKotlinJvm` 통과. 실기기 미확인.
 - 2026-11-18 (2): PR #34 병합(main 9a9d705) → android-release #31 성공, 릴리스 v0.2.22. CI가 onnxruntime 서브모듈을 건너뛰고(`submodule.third_party/onnxruntime.update=none`) #33 CF Access 토큰 코드가 처음으로 컴파일됨. 실기기 미확인. 자바 CVE-2026-114938은 AVX-512 VBMI x86-64 CPU에서만 발생(oss-security 2026-11-17) → 사용자 NAS DS723+(Ryzen R1600, Zen 1)는 해당 없음(CPU 플래그는 사용자 확인 전). 사용자 결정: 토큰 기능은 그대로 둠, Temurin 확인 예약 작업은 끔.
 - 2026-11-18: PR #33 병합(main 48ee22a). 로그인 화면에 선택 항목 "Cloudflare Access 토큰"(클라이언트 ID·시크릿). SharedPreferences에 서버 호스트와 함께 저장, `AndroidAppModule`의 OkHttp 인터셉터가 그 호스트 요청에만 `CF-Access-Client-Id`/`CF-Access-Client-Secret`를 붙임. 목적: Komga를 Cloudflare Access 뒤에 두기(자바 CVE-2026-114938 대응). 컴파일·실기기 미확인. 병합 후 android-release #30은 코드와 무관하게 체크아웃에서 실패(`microsoft/onnxruntime` 서브모듈 "Repository not found") → CI에서 그 서브모듈을 건너뛰는 수정(795ae15)을 작업 브랜치에 올림.
-- 2026-11-08 (2): PR #31 병합(main 970ef65) → android-release 성공, 릴리스 v0.2.20. 자동 넘기기의 그림 기준을 검은 픽셀 %에서 선(경계) 픽셀 %(`EdgeRatio`, 샘플 폭 400px, 이웃 밝기 차 48 이상)로 교체. 설정 "측정값 화면에 표시"(저장 안 함)를 켜면 리더 왼쪽 위에 `선 · 검은 · 글자 → 초` 표시. 슬라이더 "그림(선) 1%당 ms"(DB 컬럼 `fork_auto_turn_per_ink_percent_ms` 그대로, 기본 300). TextAwareAutoTurnTest 17/17, komelia-ui JVM 컴파일 통과. 실제 페이지의 선 %는 미측정.
-- 2026-11-08: PR #30 병합(main a3f6f2e) → android-release 성공, 릴리스 v0.2.19(서명 arm64 APK). 자동 넘기기가 그림(검은 픽셀 %) 기준 시간과 OCR 글자 기준 시간 중 더 긴 쪽을 씀. DB V20(`fork_auto_turn_per_ink_percent_ms`, 기본 300). TextAwareAutoTurnTest 14/14 통과, komelia-ui·sqlite JVM 컴파일 통과(이 세션에서 실제 실행). 실기기 감(1%당 ms 기본값)은 미확인.
-- 저장소: menkinds/Komelia (Snd-R/Komelia 포크, 앱 이름 PAGES, Android 전용). 기본 브랜치 main. main 최신: PR #31 병합(2026-11-09 00:03 KST, 커밋 970ef65, 릴리스 v0.2.20).
 - 옮긴 옛 기록: [[Komelia-readme-archive-2026-11]] #2026-11
 - 옮긴 옛 기록: [[Komelia-readme-archive-2026-10]] #2026-10
 - 옮긴 옛 기록: [[komelia-readme-archive-2026-11]] #2026-11
+- 옮긴 옛 기록: [[Komelia-readme-archive-2026-12]] #2026-12
 
 ## 2026-11-07 시리즈 커버 읽기 버튼 (브랜치 claude/friendly-babbage-2yplaz)
 - 시리즈 화면 커버 가운데 빨간 원형 버튼(#FF0335, MenuBook 아이콘). 커버를 탭해도 같은 동작. Komga 웹 UI의 같은 기능과 맞춤.
@@ -43,10 +41,11 @@
 - 미검증: SDK 없음. rg로 참조만 확인. Release 빌드(CI)가 컴파일 확인.
 
 ## 열린 항목
+- 하단 Libraries 길게 누르기와 페이지 북마크(#39, v0.2.24) 실기기 확인, Komga 서버가 client-settings API를 지원하는지 확인. 미지원이면 앱이 업데이트 안내를 띄움.
 - CF Access 토큰(#33, v0.2.22): 컴파일은 #31에서 확인. 쓰게 되면 실기기에서 Service Auth 정책 뒤 Komga 로그인·자동 로그인·이미지 확인. Access가 막으면 앱은 "예상치 못한 응답"만 표시.
 - 자동 넘기기 그림(선) 기준(#31) 실기기 확인: v0.2.20에서 '측정값 화면에 표시'로 요츠바랑 등의 선 %를 사용자에게 받아 '그림(선) 1%당 ms' 기본값(300)과 경계 임계값(48)·샘플 폭(400)을 조정.
 - android-release 실제 러너 실행 결과(SDK 설치, 네이티브 Docker 빌드, 서명, 자동 릴리스) — 미확인.
-- `./gradlew :komelia-domain:core:jvmTest` 중 TextAwareAutoTurnTest는 11-08 통과. 나머지(AdultLockStateTest, komelia-ui jvmTest)는 미실행.
+- `:komelia-domain:core:jvmTest`, `:komelia-ui:jvmTest`는 2026-12-22에 전체 통과. Android 컴파일은 cmdline-tools로 `platforms;android-37.0`을 받고 `ANDROID_HOME`을 주면 세션에서도 `:komelia-app:shared:compileAndroidMain`으로 확인 가능.
 - 빌드 팁(11-08): Maven Central 429면 Gradle init 스크립트로 repo.maven.apache.org를 `https://maven-central.storage-download.googleapis.com/maven2/`로 바꿔서 돌림(settings 저장소만 교체, 저장소 추가 금지). 먼저 `git submodule update --init --depth 1`. Android SDK 없음.
 - 19+ 잠금의 남은 누출 가능성(저자 자동완성, 태그 목록, 컬렉션 카드 개수 등)과 Android 오버레이·최근 앱 미리보기 실기기 확인.
 - OCR 자동 넘김: ML Kit 일본어 세로쓰기 인식률, 모델 다운로드, R8 keep 규칙(#23) 실기기 확인.
@@ -193,6 +192,7 @@
 
 ## 세션 기록
 
+- [[Komelia-2026-12-22-1-handoff]] — 하단 Libraries 길게 눌러 19+ 표시·숨김, 페이지 북마크(Komga 저장)와 Bookmarks 탭, PR #39 머지·v0.2.24 #2026-12
 - [[komelia-2026-11-28-1-handoff]] — 리더를 열 때 뜨던 읽기 방식 알림(ReaderTypeNotification) 제거, PR #36 머지·릴리스 #32 #2026-11
 - [[komelia-2026-11-18-2-handoff]] — PR #34 병합·v0.2.22 릴리스(토큰 기능 첫 컴파일), Java4Shell은 AVX-512 CPU 한정 → DS723+ 해당 없음, 패치 확인 예약 끔 #2026-11
 - [[komelia-2026-11-18-1-handoff]] — PAGES Cloudflare Access 서비스 토큰 헤더(PR #33), 자바 취약점 대응 점검, CI onnxruntime 서브모듈 건너뛰기 #2026-11
