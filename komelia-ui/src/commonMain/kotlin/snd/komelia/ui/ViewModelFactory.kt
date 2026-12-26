@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import snd.komelia.OfflineLoginStore
+import snd.komelia.adult.RestrictedKomgaApi
 import snd.komelia.komga.api.model.KomeliaBook
 import snd.komelia.komga.api.model.KomeliaSeries
 import snd.komelia.ui.book.BookViewModel
@@ -245,6 +247,10 @@ class ViewModelFactory(
         lockState = dependencies.adultLockState,
     )
 
+    // offline login reads the offline api before it becomes the active one, the 19+ lock still has to apply
+    private fun getRestrictedOfflineLibraryApi() = dependencies.offlineDependencies?.komgaApi
+        ?.let { RestrictedKomgaApi(it, dependencies.adultLockState).libraryApi }
+
     fun getLoginViewModel(): LoginViewModel {
         return LoginViewModel(
             settingsRepository = appRepositories.settingsRepository,
@@ -253,10 +259,16 @@ class ViewModelFactory(
             komgaLibraryApi = dependencies.komgaApi.map { it.libraryApi },
             komgaAuthState = dependencies.komgaSharedState,
             notifications = dependencies.appNotifications,
-            offlineUserRepository = dependencies.offlineDependencies?.repositories?.userRepository,
-            offlineServerRepository = dependencies.offlineDependencies?.repositories?.mediaServerRepository,
+            offlineLoginStore = dependencies.offlineDependencies?.repositories?.let {
+                OfflineLoginStore(
+                    serverRepository = it.mediaServerRepository,
+                    userRepository = it.userRepository,
+                    settingsRepository = it.offlineSettingsRepository,
+                    transactionTemplate = it.transactionTemplate,
+                )
+            },
             offlineSettingsRepository = dependencies.offlineDependencies?.repositories?.offlineSettingsRepository,
-            offlineLibraryApi = dependencies.offlineDependencies?.komgaApi?.libraryApi,
+            offlineLibraryApi = getRestrictedOfflineLibraryApi(),
         )
     }
 
@@ -589,7 +601,7 @@ class ViewModelFactory(
             userRepository = offlineDependencies.repositories.userRepository,
             serverRepository = offlineDependencies.repositories.mediaServerRepository,
             komgaAuthState = dependencies.komgaSharedState,
-            offlineLibraryApi = offlineDependencies.komgaApi.libraryApi,
+            offlineLibraryApi = checkNotNull(getRestrictedOfflineLibraryApi()),
             serverDeleteAction = offlineDependencies.actions.get(),
             userDeleteAction = offlineDependencies.actions.get(),
         )

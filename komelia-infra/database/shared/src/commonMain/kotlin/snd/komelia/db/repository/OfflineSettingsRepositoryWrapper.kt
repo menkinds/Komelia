@@ -2,6 +2,9 @@ package snd.komelia.db.repository
 
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import snd.komelia.db.OfflineSettings
 import snd.komelia.db.SettingsStateWrapper
 import snd.komelia.offline.settings.OfflineSettingsRepository
@@ -12,12 +15,21 @@ class OfflineSettingsRepositoryWrapper(
     private val wrapper: SettingsStateWrapper<OfflineSettings>,
 ) : OfflineSettingsRepository {
 
+    private val sessionOffline = MutableStateFlow(false)
+
     override fun getOfflineMode(): Flow<Boolean> {
         return wrapper.mapState { it.isOfflineModeEnabled }
+            .combine(sessionOffline) { saved, session -> saved || session }
+            .distinctUntilChanged()
     }
 
     override suspend fun putOfflineMode(offline: Boolean) {
         wrapper.transform { it.copy(isOfflineModeEnabled = offline) }
+        sessionOffline.value = false
+    }
+
+    override suspend fun putSessionOfflineMode() {
+        sessionOffline.value = true
     }
 
     override fun getUserId(): Flow<KomgaUserId> {

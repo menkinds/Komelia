@@ -42,7 +42,8 @@ class LoginScreen : Screen {
         val vm = rememberScreenModel(isOffline.value.toString()) { viewModelFactory.getLoginViewModel() }
         val hasLanPermission = hasLanPermission()
 
-        LaunchedEffect(Unit) { vm.initialize(hasLanPermission) }
+        // keyed by the model: entering offline mode changes its tag, a replacement model has to initialize too
+        LaunchedEffect(vm) { vm.initialize(hasLanPermission) }
         Column {
             PlatformTitleBar { }
             Box(

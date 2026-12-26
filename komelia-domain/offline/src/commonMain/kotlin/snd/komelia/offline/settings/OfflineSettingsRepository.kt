@@ -8,6 +8,9 @@ import kotlin.time.Instant
 interface OfflineSettingsRepository {
     fun getOfflineMode(): Flow<Boolean>
     suspend fun putOfflineMode(offline: Boolean)
+
+    /** offline until the app process ends or [putOfflineMode] is called. Not saved: the next start tries online. */
+    suspend fun putSessionOfflineMode()
     fun getUserId(): Flow<KomgaUserId>
     suspend fun putUserId(userId: KomgaUserId)
 

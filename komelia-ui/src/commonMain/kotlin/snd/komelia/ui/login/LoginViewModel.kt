@@ -7,6 +7,7 @@ import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.Res
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.login_cancel_error
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.login_error
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.login_invalid_credentials
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.login_offline_auto_notice
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.login_unexpected_response
 import io.ktor.client.call.*
 import io.ktor.client.plugins.*
@@ -20,19 +21,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import snd.komelia.AppNotification
 import snd.komelia.AppNotifications
 import snd.komelia.KomgaAuthenticationState
+import snd.komelia.OfflineLoginStore
+import snd.komelia.isConnectionError
 import snd.komelia.komga.api.KomgaLibraryApi
 import snd.komelia.komga.api.KomgaUserApi
-import snd.komelia.offline.api.OfflineLibraryApi
-import snd.komelia.offline.server.repository.OfflineMediaServerRepository
 import snd.komelia.offline.settings.OfflineSettingsRepository
 import snd.komelia.offline.user.model.OfflineUser
-import snd.komelia.offline.user.repository.OfflineUserRepository
 import snd.komelia.settings.CommonSettingsRepository
 import snd.komelia.settings.SecretsRepository
 import snd.komelia.ui.LoadState
 import snd.komelia.ui.LoadState.Uninitialized
+import snd.komga.client.user.KomgaUser
 
 private val logger = KotlinLogging.logger { }
 
@@ -44,10 +46,10 @@ class LoginViewModel(
     private val komgaAuthState: KomgaAuthenticationState,
     private val notifications: AppNotifications,
 
-    private val offlineUserRepository: OfflineUserRepository?,
-    private val offlineServerRepository: OfflineMediaServerRepository?,
+    private val offlineLoginStore: OfflineLoginStore?,
     private val offlineSettingsRepository: OfflineSettingsRepository?,
-    private val offlineLibraryApi: OfflineLibraryApi?,
+    /** must hide the restricted library, see [snd.komelia.adult.RestrictedKomgaApi] */
+    private val offlineLibraryApi: KomgaLibraryApi?,
 ) : StateScreenModel<LoadState<Unit>>(Uninitialized) {
 
     var url = MutableStateFlow("")
@@ -81,10 +83,10 @@ class LoginViewModel(
                 url.value = ""
             }
 
-            val offlineUsers = offlineUserRepository?.findAll() ?: emptyList()
-            val offlineServer = offlineServerRepository?.findByUrl(url.value)
-            offlineIsAvailable.value = offlineUsers.any { it.id != OfflineUser.ROOT }
-            offlineUser.value = offlineServer?.let { server -> offlineUsers.firstOrNull { it.serverId == server.id } }
+            offlineIsAvailable.value = offlineLoginStore?.hasUsers() ?: false
+            offlineUser.value = offlineLoginStore?.let { store ->
+                store.findCurrentUser(url.value, user.value) ?: store.findUsers(url.value).firstOrNull()
+            }
             val isOffline = offlineSettingsRepository?.getOfflineMode()?.first() ?: false
 
             if (isOffline || cookie != null) {
@@ -127,10 +129,42 @@ class LoginViewModel(
             val user = offlineUser.value ?: return@runCatchingToNotifications
 
             checkNotNull(offlineSettingsRepository).putOfflineMode(true)
-            offlineSettingsRepository.putUserId(user.id)
-            komgaAuthState.setStateValues(user.toKomgaUser(), checkNotNull(offlineLibraryApi).getLibraries())
-            mutableState.value = LoadState.Success(Unit)
+            enterOffline(user)
         }
+    }
+
+    private suspend fun enterOffline(user: OfflineUser) {
+        checkNotNull(offlineSettingsRepository).putUserId(user.id)
+        komgaAuthState.setStateValues(user.toKomgaUser(), checkNotNull(offlineLibraryApi).getLibraries())
+        mutableState.value = LoadState.Success(Unit)
+    }
+
+    /** enters offline mode for this app session if the server can't be reached and the user was saved before */
+    private suspend fun tryAutoOffline(error: Throwable): Boolean {
+        if (!error.isConnectionError()) return false
+        // without LAN permission a local server fails the same way, the permission request has to be shown.
+        // A host name that doesn't resolve is not caused by it
+        if (!hasLanPermission.value && error::class.simpleName != "UnknownHostException") return false
+        val store = offlineLoginStore ?: return false
+        val settings = offlineSettingsRepository ?: return false
+        if (settings.getOfflineMode().first()) return false
+
+        return notifications.runCatchingToNotifications {
+            val offlineUser = store.findCurrentUser(
+                serverUrl = settingsRepository.getServerUrl().first(),
+                username = settingsRepository.getCurrentUser().first()
+            ) ?: return@runCatchingToNotifications false
+
+            settings.putSessionOfflineMode()
+            try {
+                enterOffline(offlineUser)
+            } catch (e: Throwable) {
+                settings.putOfflineMode(false)
+                throw e
+            }
+            notifications.add(AppNotification.Normal(getString(Res.string.login_offline_auto_notice)))
+            true
+        }.getOrDefault(false)
     }
 
     private suspend fun tryAutologin() {
@@ -138,6 +172,7 @@ class LoginViewModel(
             tryLogin()
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
+            if (tryAutoOffline(e)) return
             mutableState.value = LoadState.Error(e)
             autoLoginError.value = when (e) {
                 is NoTransformationFoundException -> getString(Res.string.login_unexpected_response, url)
@@ -180,7 +215,21 @@ class LoginViewModel(
             else userApi.getMe()
 
         val libraries = libraryApi.getLibraries()
+        rememberForOffline(user)
         komgaAuthState.setStateValues(user, libraries)
         mutableState.value = LoadState.Success(Unit)
+    }
+
+    private suspend fun rememberForOffline(user: KomgaUser) {
+        val store = offlineLoginStore ?: return
+        if (offlineSettingsRepository?.getOfflineMode()?.first() != false) return
+        try {
+            store.remember(settingsRepository.getServerUrl().first(), user)
+            offlineIsAvailable.value = true
+        } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
+            // the online login itself succeeded
+            logger.warn(e) { "Failed to save offline login data" }
+        }
     }
 }
