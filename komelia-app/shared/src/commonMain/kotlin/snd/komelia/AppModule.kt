@@ -64,6 +64,7 @@ import snd.komelia.komga.api.KomgaBookApi
 import snd.komelia.offline.OfflineDependencies
 import snd.komelia.offline.OfflineModule
 import snd.komelia.offline.OfflineRepositories
+import snd.komelia.offline.sync.model.OfflineLogEntry
 import snd.komelia.offline.user.model.OfflineUser
 import snd.komelia.onnxruntime.OnnxRuntime
 import snd.komelia.settings.ImageReaderSettingsRepository
@@ -199,6 +200,16 @@ abstract class AppModule {
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive()
                         logger.warn(e) { "Failed to save offline login data" }
+                        // shown in Settings > Offline > Logs, without it a failed save is only visible as a
+                        // missing offline login in airplane mode
+                        runCatching {
+                            repositories.logJournalRepository.save(
+                                OfflineLogEntry(
+                                    message = "Saving offline login failed (${user.email})\n$e",
+                                    type = OfflineLogEntry.Type.ERROR,
+                                )
+                            )
+                        }
                     }
                 }
             }
