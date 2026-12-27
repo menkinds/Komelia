@@ -13,6 +13,8 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -62,6 +64,7 @@ import snd.komelia.komga.api.KomgaBookApi
 import snd.komelia.offline.OfflineDependencies
 import snd.komelia.offline.OfflineModule
 import snd.komelia.offline.OfflineRepositories
+import snd.komelia.offline.user.model.OfflineUser
 import snd.komelia.onnxruntime.OnnxRuntime
 import snd.komelia.settings.ImageReaderSettingsRepository
 import snd.komelia.ui.DependencyContainer
@@ -176,6 +179,29 @@ abstract class AppModule {
         initScope.launch {
             // lock or setting change: library list has to be fetched again
             adultLockState.hiddenLibraryIds.drop(1).collect { komgaSharedState.reloadLibraries() }
+        }
+        offlineRepositories?.let { repositories ->
+            val offlineLoginStore = OfflineLoginStore(
+                serverRepository = repositories.mediaServerRepository,
+                userRepository = repositories.userRepository,
+                settingsRepository = repositories.offlineSettingsRepository,
+                transactionTemplate = repositories.transactionTemplate,
+            )
+            initScope.launch {
+                // every online login saves what offline mode needs, also the ones that don't go through the login
+                // screen (session restored after Android stopped the app). Offline mode is set before an offline
+                // user is set, it is read from the repository and not from the stateIn copy that may lag behind
+                currentUserFlow.collect { user ->
+                    if (user == null || user.id == OfflineUser.ROOT) return@collect
+                    if (repositories.offlineSettingsRepository.getOfflineMode().first()) return@collect
+                    try {
+                        offlineLoginStore.remember(appRepositories.settingsRepository.getServerUrl().first(), user)
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        logger.warn(e) { "Failed to save offline login data" }
+                    }
+                }
+            }
         }
 
 

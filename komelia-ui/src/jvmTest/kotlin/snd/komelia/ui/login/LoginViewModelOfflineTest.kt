@@ -28,6 +28,7 @@ import snd.komelia.offline.server.model.OfflineMediaServer
 import snd.komelia.offline.server.model.OfflineMediaServerId
 import snd.komelia.offline.server.repository.OfflineMediaServerRepository
 import snd.komelia.offline.user.model.OfflineUser
+import snd.komelia.offline.user.model.toOfflineUser
 import snd.komelia.offline.user.repository.OfflineUserRepository
 import snd.komelia.settings.CommonSettingsRepository
 import snd.komelia.settings.SecretsRepository
@@ -40,6 +41,7 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.nio.channels.UnresolvedAddressException
 import javax.net.ssl.SSLHandshakeException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -185,6 +187,83 @@ class LoginViewModelOfflineTest {
         val vm = startApp(hasLanPermission = false)
 
         assertIs<LoadState.Error>(vm.state.value)
+    }
+
+    // 2026-12-28 device report (v0.2.25): airplane mode after an online login and downloads still showed
+    // "Login error: UnknownHostException" with only "Login with another account" and "Retry"
+
+    @Test
+    fun alreadyOfflineWhileTheServerApiIsStillActiveEntersOffline() = runBlocking<Unit> {
+        startApp()
+        serverError = UnknownHostException("Unable to resolve host")
+        // automatic offline mode was switched on, but the login request still went to the server api
+        offlineSettings.putSessionOfflineMode()
+
+        val vm = startApp()
+
+        assertIs<LoadState.Success<Unit>>(vm.state.value)
+        assertEquals(user.id, authState.authenticatedUser.value?.id)
+        assertFalse(savedOfflineSettings.isOfflineModeEnabled)
+    }
+
+    @Test
+    fun wrappedNetworkErrorsEnterOfflineMode() = runBlocking<Unit> {
+        startApp()
+        val errors = listOf(
+            RuntimeException(UnknownHostException("Unable to resolve host")),
+            IllegalStateException("request failed", ConnectException()),
+            UnresolvedAddressException(),
+        )
+        for (error in errors) {
+            serverError = error
+            offlineSettings = offlineSettings()
+
+            val vm = startApp()
+
+            assertIs<LoadState.Success<Unit>>(vm.state.value, "$error")
+            assertTrue(offlineSettings.getOfflineMode().first())
+        }
+    }
+
+    @Test
+    fun wrappedUnknownHostWithoutLanPermissionEntersOfflineMode() = runBlocking<Unit> {
+        startApp()
+        serverError = RuntimeException(UnknownHostException("Unable to resolve host"))
+
+        val vm = startApp(hasLanPermission = false)
+
+        assertIs<LoadState.Success<Unit>>(vm.state.value)
+    }
+
+    @Test
+    fun dataSavedByAnOlderDownloadWithAnotherSpellingEntersOfflineMode() = runBlocking<Unit> {
+        // no online login with this version yet: only the download rows, address with a trailing slash
+        val server = OfflineMediaServer(url = "$URL/")
+        servers.save(server)
+        users.save(user.toOfflineUser(server.id))
+        serverError = UnknownHostException("Unable to resolve host")
+
+        val vm = startApp()
+
+        assertIs<LoadState.Success<Unit>>(vm.state.value)
+        assertEquals(user.id, authState.authenticatedUser.value?.id)
+    }
+
+    @Test
+    fun savedUsersWithoutACurrentOneStillOfferOfflineMode() = runBlocking<Unit> {
+        for (id in listOf("x", "y")) {
+            val server = OfflineMediaServer(url = "https://$id.example")
+            servers.save(server)
+            users.save(user.copy(id = KomgaUserId(id), email = "$id@example.com").toOfflineUser(server.id))
+        }
+        serverError = UnknownHostException("Unable to resolve host")
+
+        val vm = startApp()
+
+        assertIs<LoadState.Error>(vm.state.value)
+        assertFalse(vm.canGoOfflineAsCurrentUser.first())
+        // the error screen shows "Go offline" that opens the offline user list
+        assertTrue(vm.offlineIsAvailable.value)
     }
 
     private fun AppNotifications.clear() = runBlocking<Unit> {

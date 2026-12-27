@@ -14,7 +14,7 @@ tags: ["case", "Komelia"]
 hub: "[[gbrain-notes/bossard/project-logs/Komelia/AI_CASE_LOG.md|AI_CASE_LOG]]"
 pair: "[[Komelia-2026-12-26-1-handoff]]"
 prev: "[[Komelia-2026-12-22-1-case]]"
-next: ""
+next: "[[Komelia-2026-12-28-1-case]]"
 ---
 
 # 2026-12-26 — 오프라인에서 앱을 열면 자동으로 오프라인 모드 진입, 온라인 로그인 때 오프라인 데이터 저장
@@ -36,4 +36,4 @@ next: ""
 - 허브: [[gbrain-notes/bossard/project-logs/Komelia/AI_CASE_LOG.md|AI_CASE_LOG]]
 - 짝: [[Komelia-2026-12-26-1-handoff]]
 - 이전: [[Komelia-2026-12-22-1-case]]
-- 다음:
+- 다음: [[Komelia-2026-12-28-1-case]]

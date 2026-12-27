@@ -84,6 +84,8 @@ fun LoginContent(
             onAutoLoginRetry = onAutoLoginRetry,
             canGoOfflineAsCurrentUser = canGoOfflineAsCurrentUser,
             goOfflineAsCurrentUser = goOfflineAsCurrentUser,
+            offlineIsAvailable = offlineIsAvailable,
+            onOfflineSelect = onOfflineSelect,
             onErrorDismiss = { showAutoLoginError = false }
         )
     } else {
@@ -218,6 +220,8 @@ fun AutoLoginError(
     onAutoLoginRetry: () -> Unit,
     canGoOfflineAsCurrentUser: Boolean,
     goOfflineAsCurrentUser: () -> Unit,
+    offlineIsAvailable: Boolean,
+    onOfflineSelect: () -> Unit,
     onErrorDismiss: () -> Unit
 ) {
     Column(
@@ -243,6 +247,9 @@ fun AutoLoginError(
             }) { Text(stringResource(Res.string.login_with_another_account)) }
             if (canGoOfflineAsCurrentUser) {
                 Button(onClick = goOfflineAsCurrentUser) { Text(stringResource(Res.string.login_go_offline)) }
+            } else if (offlineIsAvailable) {
+                // saved users, but none of them is clearly the current one: choose on the offline login screen
+                Button(onClick = onOfflineSelect) { Text(stringResource(Res.string.login_go_offline)) }
             }
 
             Button(onClick = onAutoLoginRetry) { Text(stringResource(Res.string.login_retry)) }
