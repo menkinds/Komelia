@@ -8,7 +8,7 @@ tags: ["handoff", "Komelia"]
 hub: "[[gbrain-notes/bossard/project-logs/Komelia/README_CLAUDE.md|README_CLAUDE]]"
 pair: "[[Komelia-2026-12-28-1-case]]"
 prev: "[[Komelia-2026-12-26-1-handoff]]"
-next: ""
+next: "[[Komelia-2026-12-28-2-handoff]]"
 ---
 
 # 2026-12-28 — v0.2.25 실기기 비행기 모드 자동 오프라인 실패 수정
@@ -50,4 +50,4 @@ next: ""
 - 허브: [[gbrain-notes/bossard/project-logs/Komelia/README_CLAUDE.md|README_CLAUDE]]
 - 짝: [[Komelia-2026-12-28-1-case]]
 - 이전: [[Komelia-2026-12-26-1-handoff]]
-- 다음:
+- 다음: [[Komelia-2026-12-28-2-handoff]]

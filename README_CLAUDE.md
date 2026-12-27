@@ -2,6 +2,7 @@
 
 
 ## 현재 상태
+- 2026-12-28 (2): v0.2.26 실기기 오프라인 로그로 원인 확정 → 수정(브랜치 claude/hook-20261227-222643-682ece, main 병합 전). 오프라인 DB `USER_LIBRARY_SHARING.library_id`가 `LIBRARY`를 외래 키로 가리켜, 서버 공유 라이브러리가 여럿인 사용자(`sharedAllLibraries = false`)의 저장이 `SQLITE_CONSTRAINT_FOREIGNKEY`로 실패 → 책 다운로드와 로그인 때 오프라인 사용자 저장이 모두 롤백(그래서 #41·#42 뒤에도 비행기 모드 진입 불가). 오프라인 DB V2 마이그레이션으로 그 외래 키만 제거(행 보존, 재설치 불필요), 로그인 저장 실패를 앱 오프라인 로그에도 기록. 19+ 잠금은 이 표를 안 써서 영향 없음. 실제 SQLite 재현 테스트(수정 전 같은 오류로 실패, 수정 후 통과)와 sqlite 4·core 66·ui 21 JVM 테스트, shared Android 컴파일 통과. 실기기 미확인. 상세: [[Komelia-2026-12-28-2-handoff]].
 - 2026-12-28: v0.2.25(PR #41) 실기기에서도 비행기 모드 자동 오프라인 실패(`Go offline`도 없음) → 수정(브랜치 claude/hook-20261227-172502-761075, main 병합 전). DB 계층은 실제 SQLite 테스트로 정상 확인, 실기기 데이터를 못 봐 원인 하나로 확정 못 해 후보를 모두 막음: 저장 사용자 조회를 주소 표기 차이(끝 `/`·대소문자·기본 포트)와 다른 서버·옛 다운로드 데이터까지 찾게(`OfflineLoginStore.findCurrentUser`, `serverUrlKey`), `LoginScreen` 모델을 오프라인 값으로 키잉하던 것 제거(자동 진입 중 새 모델이 옛 서버 api로 실패하던 경합), 이미 오프라인인 연결 오류도 진입, 복원 경로 포함 모든 온라인 로그인에서 저장(`AppModule`), cause 체인·`UnresolvedAddressException` 판별. core 66·ui 21·sqlite 2 JVM 테스트와 shared Android 컴파일 통과. 실기기 미확인. 상세: [[Komelia-2026-12-28-1-handoff]].
 - 2026-12-26: 비행기 모드에서 `Login error: UnknownHostException`에 막히던 문제 수정(브랜치 claude/hook-20261226-015138-f0c972, main 병합 전 → 릴리스 안 됨). 원인: 오프라인 서버·사용자 행이 책 다운로드 때만 저장돼 `Go offline` 버튼조차 안 떴음. 이제 온라인 로그인마다 저장(`OfflineLoginStore`), 시작 시 연결 실패(IOException, 인증서 오류 제외)면 자동 오프라인 + 알림. 401/403은 그대로 로그인 화면. 자동 진입은 저장 안 함(`putSessionOfflineMode`, 다음 실행은 온라인부터). 수동 오프라인 진입에서 19+ 라이브러리가 목록에 보이던 문제도 수정. core·ui JVM 테스트와 shared Android 컴파일 통과. 실기기 미확인. 상세: [[Komelia-2026-12-26-1-handoff]].
 - 2026-12-22: 하단 Libraries 탭 꾹 누르기로 19+ 바로 표시(지문)/숨김, 왼쪽 상단 Libraries 꾹은 기존 선택창 그대로. 페이지 북마크 추가: 리더 상단 바 버튼, 하단 Bookmarks 탭(Home과 Search 사이). 북마크는 Komga 사용자 설정(`/api/v1/client-settings/user`, 키 `pages.bookmark.<책 id 소문자>.<페이지>`)에 저장, 마지막 목록은 DB V22(`fork_bookmarks_cache`)에 캐시(오프라인은 읽기만). 이미지·PDF 책만. 설계: `docs/superpowers/specs/2026-12-22-page-bookmarks-and-lock-toggle-design.md`. core·ui JVM 테스트와 shared Android 컴파일 통과. 실기기와 실제 Komga 서버(버전 지원 여부)는 미확인. PR #39 병합(main a92fa11) → android-release 성공, 릴리스 v0.2.24.
@@ -43,7 +44,7 @@
 - 미검증: SDK 없음. rg로 참조만 확인. Release 빌드(CI)가 컴파일 확인.
 
 ## 열린 항목
-- 자동 오프라인 진입 실기기 확인: v0.2.25에서 실패 보고(2026-12-28) → 12-28 수정본(v0.2.26 예정) 설치 후 온라인으로 한 번 열고 비행기 모드에서 다시 열기. 안 되면 오류 화면에 `Go offline`이 있는지 확인.
+- 자동 오프라인 진입·책 다운로드 실기기 확인: v0.2.26에서 `USER_LIBRARY_SHARING` 외래 키 오류 보고(2026-12-28) → 12-28 (2) 수정본(v0.2.27 예정) 덮어 설치 → 온라인으로 열고 책 1권 다운로드 → 비행기 모드로 다시 열어 자동 진입·책 열기 확인. 안 되면 설정 > 오프라인 > 로그의 `Saving offline login failed` 줄과 오류 화면의 `Go offline` 여부 확인.
 - `SyncReadProgressAction`은 책 동기화가 실패해도 동기화 시각을 앞으로 옮김(기존 동작, 코드로만 확인). 연결 없이 Go online 하면 오프라인 읽기 위치가 다시 안 올라갈 수 있음.
 - 하단 Libraries 길게 누르기와 페이지 북마크(#39, v0.2.24) 실기기 확인, Komga 서버가 client-settings API를 지원하는지 확인. 미지원이면 앱이 업데이트 안내를 띄움.
 - CF Access 토큰(#33, v0.2.22): 컴파일은 #31에서 확인. 쓰게 되면 실기기에서 Service Auth 정책 뒤 Komga 로그인·자동 로그인·이미지 확인. Access가 막으면 앱은 "예상치 못한 응답"만 표시.

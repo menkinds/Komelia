@@ -8,6 +8,7 @@ class OfflineMigrations : MigrationResourcesProvider() {
 
     private val migrations = listOf(
         "V1__offline_mode.sql",
+        "V2__user_library_sharing_without_library_fk.sql",
     )
 
     override suspend fun getMigration(name: String): ByteArray? {
