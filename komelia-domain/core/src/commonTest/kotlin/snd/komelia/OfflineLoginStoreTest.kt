@@ -66,11 +66,53 @@ class OfflineLoginStoreTest {
     }
 
     @Test
-    fun unknownServerHasNoUser() = runTest {
+    fun otherServerAddressFallsBackToTheLastLoggedInUser() = runTest {
         store.remember(URL, user("a"))
 
-        assertNull(store.findCurrentUser("https://other.example", "a@example.com"))
+        // the saved data must not leave the user stuck on the login screen when the address changed
+        assertEquals(KomgaUserId("a"), store.findCurrentUser("https://other.example", "")?.id)
         assertTrue(store.findUsers("https://other.example").isEmpty())
+    }
+
+    @Test
+    fun noSavedUserHasNoOfflineUser() = runTest {
+        assertNull(store.findCurrentUser(URL, "a@example.com"))
+        assertNull(store.findCurrentUser("", ""))
+    }
+
+    @Test
+    fun savedAddressMatchesWithTrailingSlashLetterCaseAndDefaultPort() = runTest {
+        store.remember("https://K.Example.com/", user("a"))
+
+        for (url in listOf("https://k.example.com", "https://k.example.com/", " https://k.example.com:443 ")) {
+            assertEquals(KomgaUserId("a"), store.findCurrentUser(url, "")?.id, url)
+            assertEquals(1, store.findUsers(url).size, url)
+        }
+
+        // the same server is updated to the current spelling, not saved a second time
+        store.remember("https://k.example.com", user("a"))
+        assertEquals(listOf("https://k.example.com"), servers.findAll().map { it.url })
+    }
+
+    @Test
+    fun dataSavedOnlyByABookDownloadIsFound() = runTest {
+        // what an older version saved: a server and a user from the download, no last user id
+        val server = OfflineMediaServer(url = "$URL/")
+        servers.save(server)
+        users.save(OfflineUser(KomgaUserId("a"), server.id, "a@example.com", emptySet(), true, emptySet(), emptySet(), emptySet(), null))
+
+        assertEquals(KomgaUserId("a"), store.findCurrentUser(URL, "")?.id)
+        assertEquals(KomgaUserId("a"), store.findCurrentUser("https://other.example", "someone")?.id)
+    }
+
+    @Test
+    fun severalUsersWithoutAMatchAreNotGuessed() = runTest {
+        store.remember(URL, user("a"))
+        store.remember("https://other.example", user("b"))
+        settings.userId.value = OfflineUser.ROOT
+
+        assertNull(store.findCurrentUser("https://third.example", "someone@example.com"))
+        assertTrue(store.hasUsers())
     }
 
     @Test
@@ -88,6 +130,7 @@ class OfflineLoginStoreTest {
     fun onlyUnreachableServerIsAConnectionError() {
         assertTrue(IOException("Unable to resolve host").isConnectionError())
         assertFalse(IllegalStateException("401").isConnectionError())
+        assertTrue(IllegalStateException("wrapped", IOException("Unable to resolve host")).isConnectionError())
     }
 
     private class Servers : OfflineMediaServerRepository {

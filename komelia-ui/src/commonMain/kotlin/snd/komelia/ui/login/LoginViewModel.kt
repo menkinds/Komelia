@@ -26,6 +26,7 @@ import snd.komelia.AppNotifications
 import snd.komelia.KomgaAuthenticationState
 import snd.komelia.OfflineLoginStore
 import snd.komelia.isConnectionError
+import snd.komelia.isUnresolvedHostError
 import snd.komelia.komga.api.KomgaLibraryApi
 import snd.komelia.komga.api.KomgaUserApi
 import snd.komelia.offline.settings.OfflineSettingsRepository
@@ -83,10 +84,7 @@ class LoginViewModel(
                 url.value = ""
             }
 
-            offlineIsAvailable.value = offlineLoginStore?.hasUsers() ?: false
-            offlineUser.value = offlineLoginStore?.let { store ->
-                store.findCurrentUser(url.value, user.value) ?: store.findUsers(url.value).firstOrNull()
-            }
+            refreshOfflineAvailability()
             val isOffline = offlineSettingsRepository?.getOfflineMode()?.first() ?: false
 
             if (isOffline || cookie != null) {
@@ -139,30 +137,48 @@ class LoginViewModel(
         mutableState.value = LoadState.Success(Unit)
     }
 
+    /**
+     * Reads the saved offline data again from the database (not a value computed earlier): the "Go offline"
+     * button and automatic offline mode depend on it, and it may have been saved after this screen was opened.
+     */
+    private suspend fun refreshOfflineAvailability(): OfflineUser? {
+        val store = offlineLoginStore ?: return null
+        return try {
+            val found = store.findCurrentUser(
+                serverUrl = settingsRepository.getServerUrl().first(),
+                username = settingsRepository.getCurrentUser().first(),
+            )
+            offlineUser.value = found
+            offlineIsAvailable.value = found != null || store.hasUsers()
+            found
+        } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
+            logger.warn(e) { "Failed to read offline login data" }
+            null
+        }
+    }
+
     /** enters offline mode for this app session if the server can't be reached and the user was saved before */
     private suspend fun tryAutoOffline(error: Throwable): Boolean {
         if (!error.isConnectionError()) return false
         // without LAN permission a local server fails the same way, the permission request has to be shown.
         // A host name that doesn't resolve is not caused by it
-        if (!hasLanPermission.value && error::class.simpleName != "UnknownHostException") return false
-        val store = offlineLoginStore ?: return false
+        if (!hasLanPermission.value && !error.isUnresolvedHostError()) return false
         val settings = offlineSettingsRepository ?: return false
-        if (settings.getOfflineMode().first()) return false
+        val offlineUser = refreshOfflineAvailability() ?: return false
 
+        // already offline: the request went to the server api that was still active while the switch to the
+        // offline api was being applied. Offline mode is entered directly, it doesn't need that api
+        val wasOffline = settings.getOfflineMode().first()
         return notifications.runCatchingToNotifications {
-            val offlineUser = store.findCurrentUser(
-                serverUrl = settingsRepository.getServerUrl().first(),
-                username = settingsRepository.getCurrentUser().first()
-            ) ?: return@runCatchingToNotifications false
-
-            settings.putSessionOfflineMode()
+            if (!wasOffline) settings.putSessionOfflineMode()
             try {
                 enterOffline(offlineUser)
             } catch (e: Throwable) {
-                settings.putOfflineMode(false)
+                if (!wasOffline) settings.putOfflineMode(false)
                 throw e
             }
-            notifications.add(AppNotification.Normal(getString(Res.string.login_offline_auto_notice)))
+            if (!wasOffline) notifications.add(AppNotification.Normal(getString(Res.string.login_offline_auto_notice)))
             true
         }.getOrDefault(false)
     }
@@ -173,6 +189,7 @@ class LoginViewModel(
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
             if (tryAutoOffline(e)) return
+            refreshOfflineAvailability()
             mutableState.value = LoadState.Error(e)
             autoLoginError.value = when (e) {
                 is NoTransformationFoundException -> getString(Res.string.login_unexpected_response, url)

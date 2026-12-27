@@ -24,7 +24,6 @@ import snd.komelia.ui.LoadState.Error
 import snd.komelia.ui.LoadState.Loading
 import snd.komelia.ui.LoadState.Success
 import snd.komelia.ui.LoadState.Uninitialized
-import snd.komelia.ui.LocalOfflineMode
 import snd.komelia.ui.LocalPlatform
 import snd.komelia.ui.LocalViewModelFactory
 import snd.komelia.ui.MainScreen
@@ -38,11 +37,12 @@ class LoginScreen : Screen {
     override fun Content() {
         val rootNavigator = LocalNavigator.currentOrThrow.parent ?: LocalNavigator.currentOrThrow
         val viewModelFactory = LocalViewModelFactory.current
-        val isOffline = LocalOfflineMode.current
-        val vm = rememberScreenModel(isOffline.value.toString()) { viewModelFactory.getLoginViewModel() }
+        // one model per screen. It was keyed by the offline mode before: automatic offline mode switched the
+        // key while the first model was still entering it, and the replacement model then failed against the
+        // server api that was still active (UnknownHostException without offline mode on the login screen)
+        val vm = rememberScreenModel { viewModelFactory.getLoginViewModel() }
         val hasLanPermission = hasLanPermission()
 
-        // keyed by the model: entering offline mode changes its tag, a replacement model has to initialize too
         LaunchedEffect(vm) { vm.initialize(hasLanPermission) }
         Column {
             PlatformTitleBar { }

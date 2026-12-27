@@ -48,6 +48,11 @@ kotlin {
             implementation(libs.flyway.core)
             implementation(libs.sqlite.xerial.jdbc)
         }
+        jvmTest.dependencies {
+            implementation(projects.komeliaInfra.database.transaction)
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }
 

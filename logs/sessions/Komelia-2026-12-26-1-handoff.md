@@ -8,7 +8,7 @@ tags: ["handoff", "Komelia"]
 hub: "[[gbrain-notes/bossard/project-logs/Komelia/README_CLAUDE.md|README_CLAUDE]]"
 pair: "[[Komelia-2026-12-26-1-case]]"
 prev: "[[Komelia-2026-12-22-1-handoff]]"
-next: ""
+next: "[[Komelia-2026-12-28-1-handoff]]"
 ---
 
 # 2026-12-26 — 오프라인에서 앱을 열면 자동으로 오프라인 모드 진입, 온라인 로그인 때 오프라인 데이터 저장
@@ -43,4 +43,4 @@ next: ""
 - 허브: [[gbrain-notes/bossard/project-logs/Komelia/README_CLAUDE.md|README_CLAUDE]]
 - 짝: [[Komelia-2026-12-26-1-case]]
 - 이전: [[Komelia-2026-12-22-1-handoff]]
-- 다음:
+- 다음: [[Komelia-2026-12-28-1-handoff]]
