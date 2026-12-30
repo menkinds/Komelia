@@ -32,6 +32,7 @@ import snd.komelia.ui.book.BooksFilterState
 import snd.komelia.ui.book.BooksFilterState.BooksSort
 import snd.komelia.ui.common.menus.BookMenuActions
 import snd.komelia.ui.common.menus.bulk.BookBulkActions
+import snd.komelia.ui.common.menus.bulk.downloadSelected
 import snd.komga.client.book.KomgaBookId
 import snd.komga.client.book.KomgaBookReadProgressUpdateRequest
 import snd.komga.client.book.KomgaReadStatus
@@ -210,7 +211,10 @@ class SeriesBooksState(
         },
         markAsUnread = { books -> launchWithReloadLock { books.forEach { bookApi.deleteReadProgress(it.id) } } },
         delete = { books -> launchWithReloadLock { books.forEach { bookApi.deleteBook(it.id) } } },
-        download = { books -> launchWithReloadLock { books.forEach { requireNotNull(taskEmitter).downloadBook(it.id) } } },
+        download = { books ->
+            notifications.runCatchingToNotifications { requireNotNull(taskEmitter).downloadSelected(books) }
+            setSelectionMode(false)
+        },
         deleteDownloaded = { books -> launchWithReloadLock { books.forEach { taskEmitter?.deleteBook(it.id) } } }
     )
 

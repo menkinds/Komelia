@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import snd.komelia.db.TransactionTemplate
 import snd.komelia.offline.action.OfflineActions
 import snd.komelia.offline.api.OfflineActuatorApi
@@ -80,7 +81,9 @@ import snd.komelia.offline.server.actions.MediaServerDeleteAction
 import snd.komelia.offline.server.actions.MediaServerSaveAction
 import snd.komelia.offline.server.repository.OfflineMediaServerRepository
 import snd.komelia.offline.settings.OfflineSettingsRepository
+import snd.komelia.offline.sync.BookDownloadRunner
 import snd.komelia.offline.sync.BookDownloadService
+import snd.komelia.offline.sync.DownloadQueue
 import snd.komelia.offline.sync.PlatformDownloadManager
 import snd.komelia.offline.sync.SyncManager
 import snd.komelia.offline.sync.actions.SyncEntrySaveAction
@@ -146,9 +149,11 @@ abstract class OfflineModule(
 
 
         val taskAddedEventFlow = MutableSharedFlow<TaskAddedEvent>(0, Int.MAX_VALUE, BufferOverflow.SUSPEND)
+        val downloadQueue = DownloadQueue(repositories.tasksRepository)
         val taskEmitter = OfflineTaskEmitter(
             tasksRepository = repositories.tasksRepository,
-            tasksFlow = taskAddedEventFlow
+            tasksFlow = taskAddedEventFlow,
+            downloadQueue = downloadQueue,
         )
         val actions = createActions(
             isOffline = isOffline,
@@ -157,6 +162,7 @@ abstract class OfflineModule(
             taskEmitter = taskEmitter,
         )
         val downloadService = BookDownloadService(
+            bookRepository = repositories.bookRepository,
             libraryDownloadPath = repositories.offlineSettingsRepository.getDownloadDirectory(),
             bookClient = komgaClientFactory.bookClient(),
             seriesClient = komgaClientFactory.seriesClient(),
@@ -176,11 +182,13 @@ abstract class OfflineModule(
             extraBufferCapacity = 10_000,
             onBufferOverflow = BufferOverflow.SUSPEND
         )
-        val downloadManager: PlatformDownloadManager = createPlatformDownloadManager(
+        val downloadRunner = BookDownloadRunner(
+            queue = downloadQueue,
             downloadService = downloadService,
             logJournalRepository = repositories.logJournalRepository,
             events = bookDownloadEvents
         )
+        val downloadManager = createPlatformDownloadManager(downloadRunner)
         val fileService = BookContentExtractors(createDivinaExtractors(), createEpubExtractor())
 
         val offlineServerFlow = offlineUserId
@@ -236,7 +244,6 @@ abstract class OfflineModule(
             actions = actions,
             bookRepository = repositories.bookRepository,
             taskEmitter = taskEmitter,
-            downloadManager = downloadManager,
             komgaBookClient = komgaClientFactory.bookClient(),
         )
         val taskProcessor = TaskProcessor(
@@ -264,6 +271,7 @@ abstract class OfflineModule(
             bookMarkDeletedAction = actions.get(),
             syncReadProgressAction = actions.get(),
         )
+        moduleScope.launch { downloadQueue.initialize(downloadManager) }
         taskProcessor.initialize()
 
         return OfflineDependencies(
@@ -271,7 +279,8 @@ abstract class OfflineModule(
             taskEmitter = taskEmitter,
             komgaEvents = komgaEvents,
             bookDownloadEvents = bookDownloadEvents,
-            downloadService = downloadService,
+            downloadQueue = downloadQueue,
+            downloadRunner = downloadRunner,
             repositories = repositories,
             fileService = fileService,
             komgaApi = komgaApi
@@ -478,9 +487,5 @@ abstract class OfflineModule(
 
     protected abstract fun createDivinaExtractors(): List<DivinaExtractor>
     protected abstract fun createEpubExtractor(): EpubExtractor?
-    protected abstract fun createPlatformDownloadManager(
-        downloadService: BookDownloadService,
-        logJournalRepository: LogJournalRepository,
-        events: MutableSharedFlow<DownloadEvent>,
-    ): PlatformDownloadManager
+    protected abstract fun createPlatformDownloadManager(downloadRunner: BookDownloadRunner): PlatformDownloadManager
 }

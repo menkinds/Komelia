@@ -206,6 +206,7 @@ fun SeriesContent(
                             onBooksPageSizeChange = booksState::onBookPageSizeChange,
                             onPageChange = booksState::onPageChange,
                             onBookSelect = booksState::onBookSelect,
+                            onSelectionModeStart = { booksState.setSelectionMode(true) },
                             booksFilterState = booksState.filterState,
                             bookContextMenuActions = bookMenuActions,
                         )

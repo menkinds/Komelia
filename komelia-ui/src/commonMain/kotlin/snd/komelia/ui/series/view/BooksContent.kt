@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +56,7 @@ import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_book_fil
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_book_filter_tags
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_book_filters
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_book_selection_mode
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_select_books
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_books_count
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.series_no_books
 import kotlinx.coroutines.delay
@@ -103,6 +106,7 @@ fun LazyGridScope.SeriesBooksContent(
     onBooksPageSizeChange: (Int) -> Unit,
     onPageChange: (Int) -> Unit,
     onBookSelect: (KomeliaBook) -> Unit,
+    onSelectionModeStart: () -> Unit,
     booksFilterState: BooksFilterState,
     bookContextMenuActions: BookMenuActions,
     scrollState: LazyGridState,
@@ -120,7 +124,8 @@ fun LazyGridScope.SeriesBooksContent(
                 booksFilterState = booksFilterState,
                 totalBookPages = booksState.totalPages,
                 currentBookPage = booksState.currentPage,
-                onPageChange = onPageChange
+                onPageChange = onPageChange,
+                onSelectionModeStart = onSelectionModeStart,
             )
         }
         BooksContent(
@@ -232,6 +237,7 @@ private fun BooksToolBar(
     totalBookPages: Int,
     currentBookPage: Int,
     onPageChange: (Int) -> Unit,
+    onSelectionModeStart: () -> Unit,
 ) {
     val width = LocalWindowWidth.current
     var showFilters by remember { mutableStateOf(false) }
@@ -329,11 +335,18 @@ private fun BooksToolBar(
         }
 
         AnimatedVisibility(!selectionMode) {
-            Pagination(
-                totalPages = totalBookPages,
-                currentPage = currentBookPage,
-                onPageChange = onPageChange,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(onClick = onSelectionModeStart, modifier = Modifier.cursorForHand()) {
+                    Icon(Icons.Default.Checklist, null)
+                    Spacer(Modifier.width(5.dp))
+                    Text(stringResource(Res.string.series_select_books))
+                }
+                Pagination(
+                    totalPages = totalBookPages,
+                    currentPage = currentBookPage,
+                    onPageChange = onPageChange,
+                )
+            }
         }
     }
 }

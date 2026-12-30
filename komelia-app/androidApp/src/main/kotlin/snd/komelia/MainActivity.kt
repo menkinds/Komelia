@@ -22,17 +22,12 @@ import io.github.vinceglb.filekit.dialogs.init
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import snd.komelia.ui.MainView
 import snd.komelia.ui.platform.PlatformType
 import snd.komelia.ui.platform.WindowSizeClass
 
 private val initScope = CoroutineScope(Dispatchers.Default)
-private val initMutex = Mutex()
-private val mainActivity = MutableStateFlow<MainActivity?>(null)
 
 class MainActivity : AppCompatActivity() {
 
@@ -42,18 +37,7 @@ class MainActivity : AppCompatActivity() {
         FileKit.init(this)
         mainActivity.value = this
 
-        initScope.launch {
-            initMutex.withLock {
-                if (dependencies.value == null) {
-                    val module = AndroidAppModule(
-                        context = applicationContext,
-                        mainActivity = mainActivity
-                    )
-                    val deps = module.initDependencies()
-                    dependencies.value = deps
-                }
-            }
-        }
+        initScope.launch { initAppDependencies(applicationContext) }
 
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)

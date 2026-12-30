@@ -589,7 +589,8 @@ class ViewModelFactory(
             platformContext = dependencies.coilContext,
 
             taskEmitter = offlineDependencies.taskEmitter,
-            downloadEvents = offlineDependencies.bookDownloadEvents
+            downloadEvents = offlineDependencies.bookDownloadEvents,
+            downloadQueue = offlineDependencies.downloadQueue.entries,
         )
     }
 

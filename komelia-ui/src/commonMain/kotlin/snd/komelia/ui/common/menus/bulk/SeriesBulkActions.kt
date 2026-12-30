@@ -149,6 +149,16 @@ data class SeriesBulkActionsState(
     var showDownloadDialog by mutableStateOf(false)
 
     val buttons = buildList {
+        // first, the last buttons are hidden in a menu on narrow screens
+        if (!isOffline && offlineAvailable) {
+            add(
+                BulkActionButtonData(
+                    description = Res.string.series_download,
+                    icon = Icons.Default.Download,
+                    onClick = { showDownloadDialog = true }
+                )
+            )
+        }
         add(
             BulkActionButtonData(
                 description = Res.string.series_mark_read,
@@ -176,16 +186,6 @@ data class SeriesBulkActionsState(
                     description = Res.string.series_add_to_collection,
                     icon = Icons.AutoMirrored.Default.PlaylistAdd,
                     onClick = { showAddToCollectionDialog = true }
-                )
-            )
-        }
-
-        if (!isOffline && offlineAvailable) {
-            add(
-                BulkActionButtonData(
-                    description = Res.string.series_download,
-                    icon = Icons.Default.Download,
-                    onClick = { showDownloadDialog = true }
                 )
             )
         }

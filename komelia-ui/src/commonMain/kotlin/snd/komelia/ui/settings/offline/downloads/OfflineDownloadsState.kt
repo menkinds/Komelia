@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import snd.komelia.offline.settings.OfflineSettingsRepository
+import snd.komelia.offline.sync.QueuedDownload
 import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.offline.sync.model.DownloadEvent.BookDownloadCompleted
 import snd.komelia.offline.sync.model.DownloadEvent.BookDownloadError
@@ -22,6 +24,7 @@ import snd.komga.client.book.KomgaBookId
 
 class OfflineDownloadsState(
     downloadEvents: SharedFlow<DownloadEvent>,
+    val queue: StateFlow<List<QueuedDownload>>,
     platformContext: PlatformContext,
     private val taskEmitter: OfflineTaskEmitter,
     private val settingsRepository: OfflineSettingsRepository,
@@ -73,7 +76,11 @@ class OfflineDownloadsState(
     }
 
     fun onDownloadCancel(bookId: KomgaBookId) {
-        coroutineScope.launch { taskEmitter.cancelBookDownload(bookId) }
+        coroutineScope.launch { taskEmitter.cancelBookDownloads(listOf(bookId)) }
+    }
+
+    fun onCancelAll() {
+        coroutineScope.launch { taskEmitter.cancelBookDownloads(queue.value.map { it.bookId }) }
     }
 }
 

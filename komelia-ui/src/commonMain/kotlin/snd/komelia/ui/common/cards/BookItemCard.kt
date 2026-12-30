@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -69,6 +70,7 @@ import snd.komelia.ui.common.readIsSupported
 import snd.komelia.ui.platform.WindowSizeClass.COMPACT
 import snd.komelia.ui.platform.WindowSizeClass.MEDIUM
 import snd.komelia.ui.platform.cursorForHand
+import snd.komelia.ui.queuedDownload
 
 @Composable
 fun BookImageCard(
@@ -218,6 +220,18 @@ private fun BookDownloadCardOverlay(book: KomeliaBook) {
     var downloadEvent: DownloadEvent? by remember { mutableStateOf(null) }
     LaunchedEffect(downloadEvents, book) {
         downloadEvents?.filter { it.bookId == book.id }?.collect { downloadEvent = it }
+    }
+
+    val queued = queuedDownload(book.id) ?: return
+    if (!queued.running) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Schedule, null, tint = MaterialTheme.colorScheme.tertiary)
+        }
+        return
     }
 
     when (val event = downloadEvent) {

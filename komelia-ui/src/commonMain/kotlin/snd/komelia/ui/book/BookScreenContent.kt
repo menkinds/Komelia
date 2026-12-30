@@ -53,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 import snd.komelia.komga.api.model.KomeliaBook
 import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.ui.LocalBookDownloadEvents
+import snd.komelia.ui.queuedDownload
 import snd.komelia.ui.LocalKomgaState
 import snd.komelia.ui.LocalOfflineAvailable
 import snd.komelia.ui.LocalOfflineMode
@@ -282,13 +283,14 @@ fun DownloadButton(
         downloadEvents?.filter { it.bookId == book.id }?.collect { downloadEvent = it }
     }
 
+    val queued = queuedDownload(book.id)
     ElevatedButton(
-        enabled = downloadEvent == null,
+        enabled = queued == null,
         onClick = { showDownloadConfirmation = true },
         modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
         elevation = null
     ) {
-        when (val event = downloadEvent) {
+        when (val event = downloadEvent.takeIf { queued?.running == true }) {
             is DownloadEvent.BookDownloadProgress -> {
                 Box(
                     contentAlignment = Alignment.Center,

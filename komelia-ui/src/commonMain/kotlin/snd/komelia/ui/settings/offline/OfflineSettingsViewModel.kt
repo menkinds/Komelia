@@ -5,11 +5,13 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import coil3.PlatformContext
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import snd.komelia.AppNotifications
 import snd.komelia.KomgaAuthenticationState
 import snd.komelia.offline.server.actions.MediaServerDeleteAction
 import snd.komelia.offline.server.repository.OfflineMediaServerRepository
 import snd.komelia.offline.settings.OfflineSettingsRepository
+import snd.komelia.offline.sync.QueuedDownload
 import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.offline.sync.repository.LogJournalRepository
 import snd.komelia.offline.tasks.OfflineTaskEmitter
@@ -32,6 +34,7 @@ class OfflineSettingsViewModel(
 
     private val taskEmitter: OfflineTaskEmitter,
     private val downloadEvents: SharedFlow<DownloadEvent>,
+    private val downloadQueue: StateFlow<List<QueuedDownload>>,
 ) : ScreenModel {
 
     val usersState = OfflineUsersState(
@@ -51,6 +54,7 @@ class OfflineSettingsViewModel(
     )
     val downloadsSate = OfflineDownloadsState(
         downloadEvents = downloadEvents,
+        queue = downloadQueue,
         taskEmitter = taskEmitter,
         settingsRepository = offlineSettingsRepository,
         platformContext = platformContext,

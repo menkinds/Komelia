@@ -1,6 +1,7 @@
 package snd.komelia.offline.book.model
 
 import io.github.vinceglb.filekit.PlatformFile
+import snd.komga.client.book.KomgaBook
 import snd.komga.client.book.KomgaBookId
 import snd.komga.client.library.KomgaLibraryId
 import snd.komga.client.series.KomgaSeriesId
@@ -31,6 +32,8 @@ data class OfflineBook(
     fun markRemoteUnavailable(): OfflineBook {
         return copy(remoteUnavailable = true)
     }
-
-
 }
+
+/** false if the file was changed on the server after the download */
+fun OfflineBook.isUpToDate(remote: KomgaBook): Boolean =
+    localFileLastModified.epochSeconds == remote.fileLastModified.epochSeconds

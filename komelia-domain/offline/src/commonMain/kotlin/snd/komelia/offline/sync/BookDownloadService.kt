@@ -2,10 +2,12 @@ package snd.komelia.offline.sync
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.exists
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.*
 import io.ktor.utils.io.core.*
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -13,9 +15,12 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.io.Sink
 import kotlinx.io.files.Path
 import snd.komelia.offline.book.actions.BookKomgaImportAction
+import snd.komelia.offline.book.model.isUpToDate
+import snd.komelia.offline.book.repository.OfflineBookRepository
 import snd.komelia.offline.library.actions.LibraryKomgaImportAction
 import snd.komelia.offline.series.actions.SeriesKomgaImportAction
 import snd.komelia.offline.server.actions.MediaServerSaveAction
@@ -30,12 +35,16 @@ import snd.komga.client.library.KomgaLibraryClient
 import snd.komga.client.series.KomgaSeries
 import snd.komga.client.series.KomgaSeriesClient
 import snd.komga.client.user.KomgaUserClient
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 
 private val logger = KotlinLogging.logger { }
 private const val DEFAULT_BUFFER_SIZE: Int = 64 * 1024
+private val PROGRESS_INTERVAL = 250.milliseconds
 
 class BookDownloadService(
+    private val bookRepository: OfflineBookRepository,
     private val libraryDownloadPath: Flow<PlatformFile>,
 
     private val bookClient: KomgaBookClient,
@@ -57,6 +66,10 @@ class BookDownloadService(
             var file: PlatformFile? = null
             val book = bookClient.getOne(bookId)
             try {
+                if (isDownloaded(book)) {
+                    emit(DownloadEvent.BookDownloadCompleted(book))
+                    return@flow
+                }
                 val user = userClient.getMe()
                 val serverUrl = onlineServerUrl.value
                 val library = libraryClient.getLibrary(book.libraryId)
@@ -68,12 +81,17 @@ class BookDownloadService(
                 libraryImportAction.execute(library, offlineServer.id)
                 seriesImportAction.execute(series)
                 val offlineUser = saveUserAction.execute(user, offlineServer.id)
-                bookImportAction.execute(
-                    book = book,
-                    offlinePath = bookFile,
-                    userId = offlineUser.id,
-                    localFileModifiedDate = book.fileLastModified
-                )
+                // cancellation right after the book was saved would delete its file
+                withContext(NonCancellable) {
+                    bookImportAction.execute(
+                        book = book,
+                        offlinePath = bookFile,
+                        userId = offlineUser.id,
+                        localFileModifiedDate = book.fileLastModified
+                    )
+                    file = null
+                }
+                emit(DownloadEvent.BookDownloadCompleted(book))
             } catch (e: Exception) {
                 file?.let { deleteFile(it) }
                 currentCoroutineContext().ensureActive()
@@ -87,6 +105,11 @@ class BookDownloadService(
                 )
             }
         }
+    }
+
+    private suspend fun isDownloaded(book: KomgaBook): Boolean {
+        val local = bookRepository.find(book.id) ?: return false
+        return local.isUpToDate(book) && local.fileDownloadPath.exists()
     }
 
     private suspend fun FlowCollector<DownloadEvent>.doDownload(
@@ -113,9 +136,14 @@ class BookDownloadService(
                 emit(BookDownloadProgress(book, length, 0))
                 val channel = response.bodyAsChannel().counted()
 
+                // every event redraws the UI, a fast download would send hundreds of them per second
+                var lastEvent = TimeSource.Monotonic.markNow()
                 while (!channel.isClosedForRead) {
                     output.writePacket(channel.readRemaining(DEFAULT_BUFFER_SIZE.toLong()))
-                    emit(BookDownloadProgress(book, length, channel.totalBytesRead))
+                    if (lastEvent.elapsedNow() >= PROGRESS_INTERVAL) {
+                        lastEvent = TimeSource.Monotonic.markNow()
+                        emit(BookDownloadProgress(book, length, channel.totalBytesRead))
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -124,9 +152,6 @@ class BookDownloadService(
         } finally {
             output.close()
         }
-
-        val event = DownloadEvent.BookDownloadCompleted(book)
-        emit(event)
 
         return file
     }

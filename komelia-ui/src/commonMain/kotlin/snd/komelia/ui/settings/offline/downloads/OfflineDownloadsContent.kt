@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.Res
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_download_cancel_all
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_download_canceled
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_download_queue
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_download_waiting
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_download_complete
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_storage_location
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offline_mode_storage_location_change
@@ -35,6 +39,7 @@ import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_offlin
 import io.github.vinceglb.filekit.PlatformFile
 import org.jetbrains.compose.resources.stringResource
 import snd.komelia.formatDecimal
+import snd.komelia.offline.sync.QueuedDownload
 import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.ui.dialogs.permissions.StoragePermissionRequestDialog
 import snd.komga.client.book.KomgaBookId
@@ -47,6 +52,8 @@ fun OfflineDownloadsContent(
     onStorageLocationChange: (PlatformFile) -> Unit,
     onStorageLocationReset: () -> Unit,
     downloads: Collection<DownloadEvent>,
+    queue: List<QueuedDownload>,
+    onCancelAll: () -> Unit,
     onDownloadCancel: (KomgaBookId) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -79,21 +86,68 @@ fun OfflineDownloadsContent(
         }
 
         HorizontalDivider()
-        for (event in downloads) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(5.dp)
-                    .fillMaxWidth()
-            ) {
-                when (event) {
-                    is DownloadEvent.BookDownloadProgress -> DownloadProgress(event, onDownloadCancel)
-                    is DownloadEvent.BookDownloadCompleted -> DownloadCompleted(event)
-                    is DownloadEvent.BookDownloadError -> DownloadError(event)
+        if (queue.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.settings_offline_mode_download_queue, queue.size),
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onCancelAll) {
+                    Text(stringResource(Res.string.settings_offline_mode_download_cancel_all))
                 }
             }
         }
+
+        val (running, waiting) = remember(queue) { queue.partition { it.running } }
+        val events = remember(downloads) { downloads.associateBy { it.bookId } }
+        for (book in running) {
+            DownloadEntry {
+                val event = events[book.bookId]
+                if (event is DownloadEvent.BookDownloadProgress) DownloadProgress(event, onDownloadCancel)
+                else QueuedBook(book, onDownloadCancel)
+            }
+        }
+        // the column is not lazy
+        for (book in waiting.take(MAX_WAITING_BOOKS)) {
+            DownloadEntry { QueuedBook(book, onDownloadCancel) }
+        }
+        if (waiting.size > MAX_WAITING_BOOKS) Text("+${waiting.size - MAX_WAITING_BOOKS}")
+
+        for (event in downloads) {
+            when (event) {
+                is DownloadEvent.BookDownloadProgress -> {}
+                is DownloadEvent.BookDownloadCompleted -> DownloadEntry { DownloadCompleted(event) }
+                is DownloadEvent.BookDownloadError -> DownloadEntry { DownloadError(event) }
+            }
+        }
+    }
+}
+
+private const val MAX_WAITING_BOOKS = 50
+
+@Composable
+private fun DownloadEntry(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(5.dp)
+            .fillMaxWidth()
+    ) { content() }
+}
+
+@Composable
+private fun QueuedBook(book: QueuedDownload, onCancel: (KomgaBookId) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(book.title.ifBlank { book.bookId.value })
+            if (book.running) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            else Text(
+                stringResource(Res.string.settings_offline_mode_download_waiting),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+        IconButton(onClick = { onCancel(book.bookId) }) { Icon(Icons.Default.Cancel, null) }
     }
 }
 
