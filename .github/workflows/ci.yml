@@ -49,7 +49,7 @@ jobs:
           "$SDKMANAGER" --install "${PLATFORM_PACKAGE}" > /dev/null
 
       - name: JVM unit tests
-        run: ./gradlew :komelia-domain:core:jvmTest :komelia-ui:jvmTest --no-daemon --continue
+        run: ./gradlew :komelia-domain:core:jvmTest :komelia-ui:jvmTest :komelia-infra:database:sqlite:jvmTest --no-daemon --continue
 
       - name: Upload test reports
         if: failure()

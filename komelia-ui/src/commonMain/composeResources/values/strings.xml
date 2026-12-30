@@ -791,4 +791,8 @@
     <string name="bookmarks_remove">Remove bookmark</string>
     <string name="bookmarks_offline">Bookmarks can only be changed while connected to the server</string>
     <string name="bookmarks_unsupported">This Komga server is too old for bookmarks. Update Komga to use them</string>
+    <string name="settings_offline_mode_download_queue">Download queue: %1$s</string>
+    <string name="settings_offline_mode_download_waiting">Waiting</string>
+    <string name="settings_offline_mode_download_cancel_all">Cancel all</string>
+    <string name="series_select_books">Select books</string>
 </resources>

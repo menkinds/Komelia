@@ -32,6 +32,7 @@ import snd.komelia.AppNotifications
 import snd.komelia.komga.api.KomgaBookApi
 import snd.komelia.komga.api.model.KomeliaBook
 import snd.komelia.offline.tasks.OfflineTaskEmitter
+import snd.komelia.offline.tasks.model.TaskData
 import snd.komelia.ui.LocalKomgaState
 import snd.komelia.ui.LocalOfflineAvailable
 import snd.komelia.ui.LocalOfflineMode
@@ -96,11 +97,12 @@ fun BookBulkActionDialogs(state: BookBulkActionsState) {
         var permissionRequested by remember { mutableStateOf(false) }
         DownloadNotificationRequestDialog { permissionRequested = true }
 
+        val booksToDownload = remember(state.books) { state.books.filter { it.needsDownload } }
         val bodyText = pluralStringResource(
             Res.plurals.book_bulk_download_confirm,
-            state.books.size,
-            if (state.books.size == 1) state.books.first().metadata.title
-            else state.books.size
+            booksToDownload.size,
+            if (booksToDownload.size == 1) booksToDownload.first().metadata.title
+            else booksToDownload.size
 
         )
 
@@ -155,6 +157,15 @@ data class BookBulkActionsState(
     var showDeleteDownloadedDialog by mutableStateOf(false)
 
     val buttons = buildList {
+        // first, the last buttons are hidden in a menu on narrow screens
+        if (offlineAvailable && !isOffline && books.any { it.needsDownload })
+            add(
+                BulkActionButtonData(
+                    description = Res.string.book_download,
+                    icon = Icons.Default.Download,
+                    onClick = { showDownloadDialog = true }
+                ))
+
         add(
             BulkActionButtonData(
                 description = Res.string.book_mark_read,
@@ -189,13 +200,6 @@ data class BookBulkActionsState(
                     onClick = { showDeleteDownloadedDialog = true }
                 ))
 
-        if (offlineAvailable && !isOffline && books.any { !it.downloaded })
-            add(
-                BulkActionButtonData(
-                    description = Res.string.book_download,
-                    icon = Icons.Default.Download,
-                    onClick = { showDownloadDialog = true }
-                ))
     }
 }
 
@@ -229,11 +233,7 @@ data class BookBulkActions(
                 books.forEach { bookApi.deleteBook(it.id) }
             }
         },
-        download = { books ->
-            books.forEach { book ->
-                checkNotNull(taskEmitter).downloadBook(book.id)
-            }
-        },
+        download = { books -> checkNotNull(taskEmitter).downloadSelected(books) },
         deleteDownloaded = { books ->
             books.forEach { book ->
                 checkNotNull(taskEmitter).deleteBook(book.id)
@@ -241,3 +241,9 @@ data class BookBulkActions(
         }
     )
 }
+
+private val KomeliaBook.needsDownload get() = !downloaded || isLocalFileOutdated
+
+/** already downloaded books are skipped */
+suspend fun OfflineTaskEmitter.downloadSelected(books: List<KomeliaBook>) =
+    downloadBooks(books.filter { it.needsDownload }.map { TaskData.DownloadBook(it.id, it.metadata.title) })

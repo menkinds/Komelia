@@ -41,21 +41,16 @@ class SyncReadProgressAction(
         val newSyncDate = Clock.System.now()
         val lastSyncDate = settingsRepository.getReadProgressSyncDate().first()
 
-        transactionTemplate.execute {
-            val offlineUser = userRepository.find(komgaUser.id) ?: return@execute
-            val server = mediaServerRepository.findByUserId(komgaUser.id) ?: return@execute
+        val readProgresses = transactionTemplate.execute {
+            val offlineUser = userRepository.find(komgaUser.id) ?: return@execute emptyList()
+            val server = mediaServerRepository.findByUserId(komgaUser.id) ?: return@execute emptyList()
 
-
-            val readProgresses = lastSyncDate
+            lastSyncDate
                 ?.let { readProgressRepository.findAllModifiedAfter(it, offlineUser.id, server.id) }
                 ?: readProgressRepository.findAllByServer(offlineUser.id, server.id)
-
-
-            for (localProgress in readProgresses) {
-                syncReadProgress(localProgress)
-
-            }
         }
+        // server requests stay outside of the transaction, they would block all other database writes
+        readProgresses.forEach { syncReadProgress(it) }
 
         settingsRepository.putReadProgressSyncDate(newSyncDate)
     }

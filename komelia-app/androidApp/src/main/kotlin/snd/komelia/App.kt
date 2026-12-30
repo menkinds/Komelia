@@ -1,6 +1,8 @@
 package snd.komelia
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW
@@ -8,14 +10,28 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import snd.komelia.offline.sync.downloadChannelId
 import snd.komelia.ui.DependencyContainer
 import snd.komelia.updates.AppVersion
 import snd.komelia.updates.parseReleaseTag
 
 val dependencies = MutableStateFlow<DependencyContainer?>(null)
+internal val mainActivity = MutableStateFlow<Activity?>(null)
+private val initMutex = Mutex()
+
+/** called by the activity or by a download that Android continues without opening the app */
+suspend fun initAppDependencies(context: Context): DependencyContainer = withContext(Dispatchers.Default) {
+    initMutex.withLock {
+        dependencies.value ?: AndroidAppModule(
+            context = context.applicationContext,
+            mainActivity = mainActivity
+        ).initDependencies().also { dependencies.value = it }
+    }
+}
+
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
@@ -43,7 +59,7 @@ class App : Application() {
     private fun initWorkManager() {
         val config = Configuration.Builder()
             .setMinimumLoggingLevel(android.util.Log.DEBUG)
-            .setWorkerFactory(MyWorkerFactory(dependencies.filterNotNull().map { it.offlineDependencies }))
+            .setWorkerFactory(MyWorkerFactory())
             .setWorkerCoroutineContext(Dispatchers.IO)
             .build()
         WorkManager.initialize(this, config)

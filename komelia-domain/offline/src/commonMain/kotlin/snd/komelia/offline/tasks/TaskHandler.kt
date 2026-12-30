@@ -5,13 +5,13 @@ import snd.komelia.offline.action.OfflineActions
 import snd.komelia.offline.book.actions.BookDeleteAction
 import snd.komelia.offline.book.actions.BookDeleteFilesAction
 import snd.komelia.offline.book.actions.BookMetadataRefreshAction
+import snd.komelia.offline.book.model.isUpToDate
 import snd.komelia.offline.book.repository.OfflineBookRepository
 import snd.komelia.offline.library.actions.LibraryDeleteAction
 import snd.komelia.offline.library.actions.LibraryEmptyTrashAction
 import snd.komelia.offline.series.actions.SeriesAggregateBookMetadataAction
 import snd.komelia.offline.series.actions.SeriesDeleteAction
 import snd.komelia.offline.series.actions.SeriesRefreshMetadataAction
-import snd.komelia.offline.sync.PlatformDownloadManager
 import snd.komelia.offline.tasks.model.TaskData
 import snd.komelia.offline.tasks.model.TaskData.AggregateSeriesMetadata
 import snd.komelia.offline.tasks.model.TaskData.DeleteBook
@@ -34,7 +34,6 @@ class TaskHandler(
     private val actions: OfflineActions,
     private val bookRepository: OfflineBookRepository,
     private val taskEmitter: OfflineTaskEmitter,
-    private val downloadManager: PlatformDownloadManager,
     private val komgaBookClient: KomgaBookClient,
 ) {
     suspend fun handleTask(entry: TaskEntry) {
@@ -74,9 +73,7 @@ class TaskHandler(
 
             is ScanLibrary -> {}
 
-            is DownloadBook -> {
-                downloadManager.launchBookDownload(task.bookId)
-            }
+            is DownloadBook -> taskEmitter.downloadBooks(listOf(task))
 
             is DownloadSeries -> {
                 val books = komgaBookClient.getBookList(
@@ -84,10 +81,13 @@ class TaskHandler(
                     pageRequest = KomgaPageRequest(unpaged = true)
                 ).content
 
-                books.forEach { taskEmitter.downloadBook(it.id) }
+                val downloaded = bookRepository.findAll(task.seriesId).associateBy { it.id }
+                books.filter { downloaded[it.id]?.isUpToDate(it) != true }
+                    .map { DownloadBook(it.id, it.metadata.title) }
+                    .let { taskEmitter.downloadBooks(it) }
             }
 
-            is TaskData.DownloadBookCancel -> downloadManager.cancelBookDownload(task.bookId)
+            is TaskData.DownloadBookCancel -> taskEmitter.cancelBookDownloads(listOf(task.bookId))
             is TaskData.DeleteBookFiles -> actions.get<BookDeleteFilesAction>().execute(task.file)
         }
     }

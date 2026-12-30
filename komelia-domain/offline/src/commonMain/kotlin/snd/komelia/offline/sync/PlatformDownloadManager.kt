@@ -1,13 +1,13 @@
 package snd.komelia.offline.sync
 
-import snd.komga.client.book.KomgaBookId
-
 /**
- * Start and manage long-running download jobs (e.g. using system specific APIs)
+ * Runs [BookDownloadRunner] in a long-running job (e.g. using system specific APIs)
  * Optionally manages the display of system notifications
  */
-
 interface PlatformDownloadManager {
-    suspend fun launchBookDownload(bookId: KomgaBookId)
-    suspend fun cancelBookDownload(bookId: KomgaBookId)
+    /**
+     * must return without waiting for downloads
+     * @param restart replace a job that is already scheduled, e.g. the one waiting for the next attempt
+     */
+    fun startDownloads(restart: Boolean)
 }

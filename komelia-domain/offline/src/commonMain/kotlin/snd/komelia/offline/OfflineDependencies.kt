@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import snd.komelia.offline.action.OfflineActions
 import snd.komelia.offline.api.OfflineKomgaApi
 import snd.komelia.offline.mediacontainer.BookContentExtractors
-import snd.komelia.offline.sync.BookDownloadService
+import snd.komelia.offline.sync.BookDownloadRunner
+import snd.komelia.offline.sync.DownloadQueue
 import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.offline.tasks.OfflineTaskEmitter
 import snd.komga.client.sse.KomgaEvent
@@ -15,7 +16,8 @@ data class OfflineDependencies(
     val taskEmitter: OfflineTaskEmitter,
     val komgaEvents: SharedFlow<KomgaEvent>,
     val bookDownloadEvents: MutableSharedFlow<DownloadEvent>,
-    val downloadService: BookDownloadService,
+    val downloadQueue: DownloadQueue,
+    val downloadRunner: BookDownloadRunner,
 
     val repositories: OfflineRepositories,
     val fileService: BookContentExtractors,

@@ -6,6 +6,7 @@ import snd.komelia.offline.book.repository.OfflineBookMetadataAggregationReposit
 import snd.komelia.offline.series.model.OfflineBookMetadataAggregation
 import snd.komelia.offline.series.model.OfflineSeries
 import snd.komelia.offline.series.model.OfflineSeriesMetadata
+import snd.komelia.offline.series.model.OfflineThumbnailSeries
 import snd.komelia.offline.series.model.toOfflineThumbnailSeries
 import snd.komelia.offline.series.repository.OfflineSeriesMetadataRepository
 import snd.komelia.offline.series.repository.OfflineSeriesRepository
@@ -30,8 +31,15 @@ class SeriesKomgaImportAction(
 
     suspend fun execute(series: KomgaSeries) {
         try {
+            // fetched before the transaction, waiting for the server inside of it blocks all other database writes
+            val thumbnail = seriesClient.getThumbnails(series.id)
+                .firstOrNull { it.selected }
+                ?.let { thumb ->
+                    val thumbnailBytes = seriesClient.getThumbnail(thumb.seriesId, thumb.id)
+                    thumb.toOfflineThumbnailSeries(thumbnailBytes)
+                }
             transactionTemplate.execute {
-                doImport(series)
+                doImport(series, thumbnail)
                 logJournalRepository.logInfo { "Series updated '${series.metadata.title}'" }
             }
         } catch (e: Exception) {
@@ -41,16 +49,10 @@ class SeriesKomgaImportAction(
 
     }
 
-    private suspend fun doImport(series: KomgaSeries) {
+    private suspend fun doImport(series: KomgaSeries, offlineSeriesThumbnail: OfflineThumbnailSeries?) {
         val offlineSeries = series.toOfflineSeries()
         val offlineSeriesMetadata = series.metadata.toOfflineMetadata(series.id)
 
-        val offlineSeriesThumbnail = seriesClient.getThumbnails(series.id)
-            .firstOrNull { it.selected }
-            ?.let { thumb ->
-                val thumbnailBytes = seriesClient.getThumbnail(thumb.seriesId, thumb.id)
-                thumb.toOfflineThumbnailSeries(thumbnailBytes)
-            }
         seriesRepository.save(offlineSeries)
         seriesMetadataRepository.save(offlineSeriesMetadata)
         bookMetadataAggregationRepository.save(OfflineBookMetadataAggregation(seriesId = offlineSeries.id))

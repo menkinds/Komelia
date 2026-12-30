@@ -4,6 +4,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.flow.MutableSharedFlow
 import snd.komelia.offline.book.model.OfflineBook
 import snd.komelia.offline.model.BookMetadataPatchCapability
+import snd.komelia.offline.sync.DownloadQueue
 import snd.komelia.offline.tasks.model.DEFAULT_PRIORITY
 import snd.komelia.offline.tasks.model.TaskAddedEvent
 import snd.komelia.offline.tasks.model.TaskData
@@ -22,7 +23,8 @@ import snd.komga.client.series.KomgaSeriesId
 
 class OfflineTaskEmitter(
     private val tasksRepository: OfflineTasksRepository,
-    private val tasksFlow: MutableSharedFlow<TaskAddedEvent>
+    private val tasksFlow: MutableSharedFlow<TaskAddedEvent>,
+    private val downloadQueue: DownloadQueue,
 ) {
 
     suspend fun scanLibrary(
@@ -148,17 +150,12 @@ class OfflineTaskEmitter(
         )
     }
 
-    suspend fun downloadBook(
-        bookId: KomgaBookId,
-        priority: Int = DEFAULT_PRIORITY,
-    ) {
-        submitTask(
-            TaskEntry(
-                priority = priority,
-                task = DownloadBook(bookId),
-            )
-        )
-    }
+    /** adds books to the download queue, returns number of added books */
+    suspend fun downloadBooks(books: Collection<DownloadBook>): Int = downloadQueue.add(books)
+
+    suspend fun downloadBook(bookId: KomgaBookId, title: String): Int = downloadBooks(listOf(DownloadBook(bookId, title)))
+
+    suspend fun cancelBookDownloads(bookIds: Collection<KomgaBookId>) = downloadQueue.cancel(bookIds)
 
     suspend fun downloadSeries(
         seriesId: KomgaSeriesId,
@@ -168,18 +165,6 @@ class OfflineTaskEmitter(
             TaskEntry(
                 priority = priority,
                 task = DownloadSeries(seriesId),
-            )
-        )
-    }
-
-    suspend fun cancelBookDownload(
-        bookId: KomgaBookId,
-        priority: Int = DEFAULT_PRIORITY,
-    ) {
-        submitTask(
-            TaskEntry(
-                priority = priority,
-                task = TaskData.DownloadBookCancel(bookId),
             )
         )
     }

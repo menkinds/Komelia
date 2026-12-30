@@ -26,6 +26,9 @@ data class TaskEntry(
     enum class TaskStatus {
         NEW,
         RUNNING,
+
+        /** book in the download queue, see [snd.komelia.offline.sync.DownloadQueue] */
+        DOWNLOAD,
     }
 }
 
@@ -97,7 +100,7 @@ sealed interface TaskData {
 
     @Serializable
     @SerialName("DownloadBook")
-    data class DownloadBook(val bookId: KomgaBookId) : TaskData {
+    data class DownloadBook(val bookId: KomgaBookId, val title: String = "") : TaskData {
         override val uniqueName = "DownloadBook_${bookId}"
     }
 

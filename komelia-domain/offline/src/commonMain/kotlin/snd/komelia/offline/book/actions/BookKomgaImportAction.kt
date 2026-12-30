@@ -7,6 +7,7 @@ import snd.komelia.db.TransactionTemplate
 import snd.komelia.offline.action.OfflineAction
 import snd.komelia.offline.book.model.OfflineBook
 import snd.komelia.offline.book.model.toOfflineBookMetadata
+import snd.komelia.offline.book.model.OfflineThumbnailBook
 import snd.komelia.offline.book.model.toOfflineThumbnailBook
 import snd.komelia.offline.book.repository.OfflineBookMetadataRepository
 import snd.komelia.offline.book.repository.OfflineBookRepository
@@ -54,6 +55,9 @@ class BookKomgaImportAction(
         localFileModifiedDate: Instant,
     ) {
         val event = try {
+            // the offline database has a single write connection:
+            // never wait for the server inside a transaction, it blocks the download queue and everything else
+            val remote = fetchRemoteData(book, userId)
             transactionTemplate.execute {
                 val existing = bookRepository.find(book.id)
                 if (existing != null && existing.fileDownloadPath != offlinePath) {
@@ -63,7 +67,7 @@ class BookKomgaImportAction(
                 val offlineBook = doImport(
                     book = book,
                     offlinePath = offlinePath,
-                    userId = userId,
+                    remote = remote,
                     fileModifiedDate = localFileModifiedDate
                 )
                 logJournalRepository.logInfo { "Book updated '${book.metadata.title}'" }
@@ -86,27 +90,35 @@ class BookKomgaImportAction(
         komgaEvents.emit(event)
     }
 
-    private suspend fun doImport(
-        book: KomgaBook,
-        offlinePath: PlatformFile,
-        userId: KomgaUserId?,
-        fileModifiedDate: Instant,
-    ): OfflineBook {
-        val offlineBook = book.toOfflineBook(offlinePath, fileModifiedDate)
-        val offlineBookMetadata = book.metadata.toOfflineBookMetadata(book.id)
-        val offlineMedia = getOfflineMedia(book)
-        val offlineBookThumbnail = bookClient.getThumbnails(book.id)
+    private class RemoteData(
+        val media: OfflineMedia,
+        val thumbnail: OfflineThumbnailBook?,
+        val readProgress: OfflineReadProgress?,
+    )
+
+    private suspend fun fetchRemoteData(book: KomgaBook, userId: KomgaUserId?) = RemoteData(
+        media = getOfflineMedia(book),
+        thumbnail = bookClient.getThumbnails(book.id)
             .firstOrNull { it.selected }
             ?.let { thumb ->
                 val thumbnailBytes = bookClient.getThumbnail(thumb.bookId, thumb.id)
                 thumb.toOfflineThumbnailBook(thumbnailBytes)
-            }
-        val offlineReadProgress = userId?.let { getReadProgress(book, it) }
+            },
+        readProgress = userId?.let { getReadProgress(book, it) },
+    )
+
+    private suspend fun doImport(
+        book: KomgaBook,
+        offlinePath: PlatformFile,
+        remote: RemoteData,
+        fileModifiedDate: Instant,
+    ): OfflineBook {
+        val offlineBook = book.toOfflineBook(offlinePath, fileModifiedDate)
         bookRepository.save(offlineBook)
-        bookMetadataRepository.save(offlineBookMetadata)
-        mediaRepository.save(offlineMedia)
-        offlineBookThumbnail?.let { thumbnailBookRepository.save(it) }
-        offlineReadProgress?.let { readProgressRepository.save(it) }
+        bookMetadataRepository.save(book.metadata.toOfflineBookMetadata(book.id))
+        mediaRepository.save(remote.media)
+        remote.thumbnail?.let { thumbnailBookRepository.save(it) }
+        remote.readProgress?.let { readProgressRepository.save(it) }
 
         taskEmitter.aggregateSeriesMetadata(book.seriesId)
         return offlineBook

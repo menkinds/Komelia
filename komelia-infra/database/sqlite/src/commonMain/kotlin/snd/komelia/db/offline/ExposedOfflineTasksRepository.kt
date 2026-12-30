@@ -1,23 +1,31 @@
 package snd.komelia.db.offline
 
+import org.jetbrains.exposed.v1.core.Expression
+import org.jetbrains.exposed.v1.core.QueryBuilder
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.jetbrains.exposed.v1.jdbc.upsert
 import snd.komelia.db.ExposedRepository
 import snd.komelia.db.offline.tables.OfflineTaskTable
+import snd.komelia.offline.tasks.model.DEFAULT_PRIORITY
+import snd.komelia.offline.tasks.model.TaskData
 import snd.komelia.offline.tasks.model.TaskEntry
 import snd.komelia.offline.tasks.model.TaskEntry.TaskStatus
+import snd.komelia.offline.tasks.model.TaskEntry.TaskStatus.DOWNLOAD
 import snd.komelia.offline.tasks.model.TaskEntry.TaskStatus.NEW
 import snd.komelia.offline.tasks.model.TaskEntry.TaskStatus.RUNNING
 import snd.komelia.offline.tasks.repository.OfflineTasksRepository
+import snd.komga.client.book.KomgaBookId
 
 class ExposedOfflineTasksRepository(database: Database) : ExposedRepository(database), OfflineTasksRepository {
 
@@ -97,6 +105,46 @@ class ExposedOfflineTasksRepository(database: Database) : ExposedRepository(data
             tasksTable.update(where = { tasksTable.status.eq(RUNNING.name) }) {
                 it[status] = NEW.name
             }
+        }
+    }
+
+    override suspend fun findDownloads(): List<TaskData.DownloadBook> {
+        return transaction {
+            tasksTable.select(tasksTable.task)
+                .where { tasksTable.status.eq(DOWNLOAD.name) }
+                // books added together have the same date
+                .orderBy(tasksTable.createdDate to SortOrder.ASC, rowId to SortOrder.ASC)
+                .mapNotNull { it[tasksTable.task] as? TaskData.DownloadBook }
+        }
+    }
+
+    override suspend fun addDownloads(books: Collection<TaskData.DownloadBook>) {
+        transaction {
+            books.forEach { book ->
+                tasksTable.insertIgnore {
+                    it[uniqueName] = downloadName(book.bookId)
+                    it[priority] = DEFAULT_PRIORITY
+                    it[status] = DOWNLOAD.name
+                    it[task] = book
+                }
+            }
+        }
+    }
+
+    override suspend fun deleteDownloads(bookIds: Collection<KomgaBookId>) {
+        transaction {
+            bookIds.chunked(500).forEach { ids ->
+                tasksTable.deleteWhere { uniqueName.inList(ids.map { downloadName(it) }) }
+            }
+        }
+    }
+
+    // different from TaskData.uniqueName, a DownloadBook task of an older app version is moved to the queue
+    private fun downloadName(bookId: KomgaBookId) = "DownloadQueue_${bookId.value}"
+
+    private val rowId = object : Expression<Long>() {
+        override fun toQueryBuilder(queryBuilder: QueryBuilder) {
+            queryBuilder.append("rowid")
         }
     }
 

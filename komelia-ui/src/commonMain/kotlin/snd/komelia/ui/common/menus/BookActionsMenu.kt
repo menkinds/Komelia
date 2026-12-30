@@ -229,7 +229,7 @@ data class BookMenuActions(
         delete = {
             notifications.runCatchingToNotifications(scope) { bookApi.deleteBook(it.id) }
         },
-        download = { scope.launch { checkNotNull(taskEmitter).downloadBook(it.id) } },
+        download = { scope.launch { checkNotNull(taskEmitter).downloadBook(it.id, it.metadata.title) } },
         deleteDownloaded = { scope.launch { checkNotNull(taskEmitter).deleteBook(it.id) } }
     )
 }

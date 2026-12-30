@@ -111,6 +111,8 @@ fun MainView(
                 LocalLibraries provides dependencies.komgaSharedState.libraries,
                 LocalReloadEvents provides viewModelFactory.screenReloadEvents,
                 LocalBookDownloadEvents provides dependencies.offlineDependencies?.bookDownloadEvents,
+                LocalDownloadQueue provides
+                        (dependencies.offlineDependencies?.downloadQueue?.entries ?: LocalDownloadQueue.current),
                 LocalOfflineMode provides dependencies.isOffline,
                 LocalKomgaState provides dependencies.komgaSharedState,
                 LocalOfflineAvailable provides (dependencies.offlineDependencies != null),

@@ -5,6 +5,7 @@ import android.app.Notification
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.PermissionChecker
@@ -12,121 +13,84 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import snd.komelia.offline.sync.model.DownloadEvent
 import snd.komelia.offline.sync.model.DownloadEvent.BookDownloadCompleted
 import snd.komelia.offline.sync.model.DownloadEvent.BookDownloadError
 import snd.komelia.offline.sync.model.DownloadEvent.BookDownloadProgress
-import snd.komelia.offline.sync.model.OfflineLogEntry.Companion.logError
-import snd.komelia.offline.sync.model.OfflineLogEntry.Companion.logInfo
-import snd.komelia.offline.sync.repository.LogJournalRepository
+import snd.komelia.offline.tasks.model.TaskData
 import snd.komga.client.book.KomgaBookId
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
-internal const val bookIdDataKey = "bookId"
-private val notificationIdCounter = AtomicInteger(1)
+// used by one worker per book in the older app versions
+private const val bookIdDataKey = "bookId"
 const val downloadChannelId = "downloads_channel"
-private val jobLimit = Semaphore(4)
+private const val PROGRESS_NOTIFICATION_ID = 1
 
 private val logger = KotlinLogging.logger { }
 
+/**
+ * Downloads all books in the [DownloadQueue].
+ * Runs as a foreground service, so that Android doesn't stop it when the app is in background.
+ */
 class DownloadWorker(
     context: Context,
     workerParams: WorkerParameters,
-    private val downloadService: BookDownloadService,
-    private val logsJournalRepository: LogJournalRepository,
-    private val sharedEvents: MutableSharedFlow<DownloadEvent>,
+    /** app may be not initialized yet if it was started by the system to continue downloads */
+    private val getRunner: suspend () -> BookDownloadRunner?,
 ) : CoroutineWorker(context, workerParams) {
-    private val notificationId = notificationIdCounter.incrementAndGet()
+    private val lastProgressUpdate = AtomicLong(0)
 
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notification = createBaseNotification().build()
-
-        return ForegroundInfo(
-            notificationId,
-            notification,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            } else {
-                0
-            },
-        )
-    }
+    override suspend fun getForegroundInfo() = foregroundInfo(createProgressNotification().build())
 
     override suspend fun doWork(): Result {
-        val result = jobLimit.withPermit {
-            val bookId = inputData.getString(bookIdDataKey)
-            when {
-                bookId != null -> downloadBook(KomgaBookId(bookId))
-                else -> Result.failure()
-            }
+        inputData.getString(bookIdDataKey)?.let {
+            val queue = getRunner()?.queue ?: return Result.failure()
+            queue.add(listOf(TaskData.DownloadBook(KomgaBookId(it))))
+            return Result.success()
         }
-
-        return result
-    }
-
-
-    private suspend fun downloadBook(bookId: KomgaBookId): Result {
-        val isSuccess = AtomicBoolean(false)
 
         try {
-            downloadService.downloadBook(bookId)
-                .onEach { sharedEvents.emit(it) }
-                .conflate()
-                .collect {
-                    when (it) {
-                        is BookDownloadProgress -> {
-                            updateProgress(it)
-                            delay(1000)
-                        }
-
-                        is BookDownloadCompleted -> {
-                            logsJournalRepository.logInfo { "Book downloaded ${it.book.metadata.title}" }
-                            isSuccess.set(true)
-                        }
-
-                        is BookDownloadError -> {
-                            setErrorNotification(it)
-                            logsJournalRepository.logError(it.error) { "Book downloaded error ${it.book?.metadata?.title ?: it.bookId}" }
-                            isSuccess.set(false)
-                        }
-                    }
-                }
-        } catch (e: Throwable) {
-            logger.catching(e)
-            sharedEvents.emit(BookDownloadError(bookId = bookId, error = e))
+            setForeground(getForegroundInfo())
+        } catch (e: IllegalStateException) {
+            // not allowed if the work was started again in background.
+            // Continue without it, Android stops the worker after 10 minutes and schedules it again
             currentCoroutineContext().ensureActive()
-        } finally {
-            if (isSuccess.get()) {
-                applicationContext.cancelNotification(notificationId)
-            }
+            logger.warn(e) { "Can't download in foreground service" }
         }
 
-        return if (isSuccess.get()) Result.success() else Result.failure()
+        try {
+            return runDownloads(getRunner() ?: return Result.failure())
+        } finally {
+            NotificationManagerCompat.from(applicationContext).cancel(PROGRESS_NOTIFICATION_ID)
+        }
     }
 
-    private fun setErrorNotification(event: BookDownloadError) {
-        val notification = createBaseNotification()
-        notification.setContentTitle(event.book?.metadata?.title ?: event.bookId.value)
-        val errorMessage =
-            if (event.error is CancellationException) "Cancelled"
-            else event.error.message ?: event.error::class.simpleName
-        notification.setContentText(errorMessage)
-        applicationContext.notify(notificationId, notification.build())
+    private suspend fun runDownloads(runner: BookDownloadRunner): Result {
+        val isFinished = runner.run { event ->
+            when (event) {
+                is BookDownloadProgress -> updateProgress(event, runner.queue.entries.value.size)
+                is BookDownloadCompleted -> {}
+                is BookDownloadError -> showError(event)
+            }
+        }
+        return if (isFinished) Result.success() else Result.retry()
     }
 
-    private fun updateProgress(progress: BookDownloadProgress) {
+    private fun showError(event: BookDownloadError) {
         val notification = createBaseNotification()
+            .setContentTitle(event.book?.metadata?.title ?: event.bookId.value)
+            .setContentText(event.error.message ?: event.error::class.simpleName)
+        // tag keeps it when the progress notification is removed
+        applicationContext.notify(event.bookId.value, PROGRESS_NOTIFICATION_ID, notification.build())
+    }
+
+    private fun updateProgress(progress: BookDownloadProgress, booksLeft: Int) {
+        // Android drops notification updates that are too frequent
+        val now = SystemClock.elapsedRealtime()
+        val last = lastProgressUpdate.get()
+        if (now - last < 1000 || !lastProgressUpdate.compareAndSet(last, now)) return
 
         // can't use long for progress
         // normalize to int range 0..1000
@@ -135,13 +99,20 @@ class DownloadWorker(
             if (progress.total == 0L || progress.completed == 0L) 0
             else ((progress.completed.toFloat() / progress.total) * 1000).roundToInt()
 
-        notification.setContentTitle(progress.book.metadata.title)
-        notification.setProgress(total, completed, total == 0)
-
-        applicationContext.notify(notificationId, notification.build())
+        val notification = createProgressNotification()
+            .setContentTitle(progress.book.metadata.title)
+            .setSubText(booksLeft.toString())
+            .setProgress(total, completed, total == 0)
+        applicationContext.notify(null, PROGRESS_NOTIFICATION_ID, notification.build())
     }
 
-    fun Context.notify(id: Int, notification: Notification) {
+    private fun foregroundInfo(notification: Notification) = ForegroundInfo(
+        PROGRESS_NOTIFICATION_ID,
+        notification,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+    )
+
+    private fun Context.notify(tag: String?, id: Int, notification: Notification) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             PermissionChecker.checkSelfPermission(
@@ -152,22 +123,10 @@ class DownloadWorker(
             return
         }
 
-        NotificationManagerCompat.from(this).notify(id, notification)
+        NotificationManagerCompat.from(this).notify(tag, id, notification)
     }
 
-    fun Context.cancelNotification(id: Int) {
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            PermissionChecker.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PermissionChecker.PERMISSION_GRANTED
-        ) {
-            return
-        }
-
-        NotificationManagerCompat.from(this).cancel(id)
-    }
+    private fun createProgressNotification() = createBaseNotification().setOngoing(true).setOnlyAlertOnce(true)
 
     private fun createBaseNotification(): NotificationCompat.Builder {
         return NotificationCompat.Builder(applicationContext, downloadChannelId)
