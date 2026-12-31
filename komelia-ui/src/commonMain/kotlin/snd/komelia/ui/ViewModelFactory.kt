@@ -57,6 +57,7 @@ import snd.komelia.ui.settings.authactivity.AuthenticationActivityViewModel
 import snd.komelia.ui.settings.imagereader.ImageReaderSettingsViewModel
 import snd.komelia.ui.settings.navigation.SettingsNavigationViewModel
 import snd.komelia.ui.settings.offline.OfflineSettingsViewModel
+import snd.komelia.ui.settings.offline.downloads.DownloadsViewModel
 import snd.komelia.ui.settings.server.ServerSettingsViewModel
 import snd.komelia.ui.settings.updates.AppUpdatesViewModel
 import snd.komelia.ui.settings.users.UsersViewModel
@@ -586,11 +587,22 @@ class ViewModelFactory(
             logJournalRepository = offlineDependencies.repositories.logJournalRepository,
             serverDeleteAction = offlineDependencies.actions.get(),
             userDeleteAction = offlineDependencies.actions.get(),
-            platformContext = dependencies.coilContext,
+        )
+    }
 
+    fun getDownloadsViewModel(): DownloadsViewModel {
+        val offlineDependencies = checkNotNull(dependencies.offlineDependencies)
+        return DownloadsViewModel(
+            authState = dependencies.komgaSharedState,
+            appNotifications = dependencies.appNotifications,
+            bookRepository = offlineDependencies.repositories.bookRepository,
+            settingsRepository = offlineDependencies.repositories.offlineSettingsRepository,
+            adultLockState = dependencies.adultLockState,
             taskEmitter = offlineDependencies.taskEmitter,
+            offlineEvents = offlineDependencies.komgaEvents,
             downloadEvents = offlineDependencies.bookDownloadEvents,
             downloadQueue = offlineDependencies.downloadQueue.entries,
+            platformContext = dependencies.coilContext,
         )
     }
 

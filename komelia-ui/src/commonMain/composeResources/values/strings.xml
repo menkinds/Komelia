@@ -582,7 +582,6 @@
     <string name="settings_image_onnxruntime_upscale_tiling_desc">Splits image into small regions of specified size and upscales them individually \nUpscaled regions are then recombined back into single upscaled image \nThis helps with upscaling without running out of VRAM on big images</string>
     <string name="settings_offline_mode_title">Offline Mode</string>
     <string name="settings_offline_mode_users_tab">Users</string>
-    <string name="settings_offline_mode_downloads_tab">Downloads</string>
     <string name="settings_offline_mode_logs_tab">Logs</string>
     <string name="settings_offline_mode_storage_location">Storage locations</string>
     <string name="settings_offline_mode_storage_location_change">Change location</string>
@@ -795,4 +794,22 @@
     <string name="settings_offline_mode_download_waiting">Waiting</string>
     <string name="settings_offline_mode_download_cancel_all">Cancel all</string>
     <string name="series_select_books">Select books</string>
+    <string name="settings_navigation_downloads">Downloads</string>
+    <string name="downloads_tab_books">Downloaded books</string>
+    <string name="downloads_tab_queue">Queue and storage</string>
+    <string name="downloads_total">Books: %1$s · %2$s</string>
+    <string name="downloads_book_count">Books: %1$s</string>
+    <string name="downloads_empty">No downloaded books</string>
+    <string name="downloads_sort_title">By title</string>
+    <string name="downloads_sort_size">By size</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="downloads_select_read">Select read</string>
+    <string name="downloads_clear_selection">Clear</string>
+    <string name="downloads_read">Read</string>
+    <string name="downloads_not_on_server">Not on the server</string>
+    <string name="downloads_delete">Delete</string>
+    <string name="downloads_delete_confirm_title">Delete downloaded books</string>
+    <string name="downloads_delete_confirm">Selected books: %1$s (%2$s). They will be removed from this device only, books on the server are not deleted.</string>
+    <string name="downloads_delete_confirm_unavailable">No longer on the server and can not be downloaded again: %1$s</string>
+    <string name="downloads_delete_confirm_offline">You are offline. Read progress of these books that was not sent to the server yet will be lost.</string>
 </resources>

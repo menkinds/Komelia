@@ -42,4 +42,22 @@
     <string name="settings_offline_mode_download_waiting">대기 중</string>
     <string name="settings_offline_mode_download_cancel_all">모두 취소</string>
     <string name="series_select_books">책 선택</string>
+    <string name="settings_navigation_downloads">다운로드</string>
+    <string name="downloads_tab_books">받은 책</string>
+    <string name="downloads_tab_queue">대기열·저장 위치</string>
+    <string name="downloads_total">모두 %1$s권 · %2$s</string>
+    <string name="downloads_book_count">%1$s권</string>
+    <string name="downloads_empty">받은 책이 없습니다</string>
+    <string name="downloads_sort_title">제목순</string>
+    <string name="downloads_sort_size">용량순</string>
+    <string name="downloads_select_all">모두 선택</string>
+    <string name="downloads_select_read">읽은 책 선택</string>
+    <string name="downloads_clear_selection">선택 해제</string>
+    <string name="downloads_read">읽음</string>
+    <string name="downloads_not_on_server">서버에 없음</string>
+    <string name="downloads_delete">삭제</string>
+    <string name="downloads_delete_confirm_title">받은 책 삭제</string>
+    <string name="downloads_delete_confirm">%1$s권(%2$s)을 이 기기에서만 지웁니다. 서버의 책은 지워지지 않습니다.</string>
+    <string name="downloads_delete_confirm_unavailable">이 중 %1$s권은 서버에 없어서 다시 받을 수 없습니다.</string>
+    <string name="downloads_delete_confirm_offline">지금은 오프라인입니다. 아직 서버에 올리지 않은 이 책들의 읽기 기록도 함께 지워집니다.</string>
 </resources>

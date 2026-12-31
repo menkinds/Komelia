@@ -122,7 +122,7 @@ class BookViewModel(
 
     fun onBookDownload() {
         screenModelScope.launch {
-            book.value?.let { checkNotNull(taskEmitter).downloadBook(it.id, it.metadata.title) }
+            book.value?.let { checkNotNull(taskEmitter).downloadBook(it.id, it.metadata.title, it.libraryId) }
         }
     }
 

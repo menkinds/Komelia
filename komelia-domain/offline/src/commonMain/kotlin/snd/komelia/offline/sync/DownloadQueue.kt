@@ -17,12 +17,17 @@ import kotlinx.coroutines.withContext
 import snd.komelia.offline.tasks.model.TaskData
 import snd.komelia.offline.tasks.repository.OfflineTasksRepository
 import snd.komga.client.book.KomgaBookId
+import snd.komga.client.library.KomgaLibraryId
 
 data class QueuedDownload(
     val bookId: KomgaBookId,
     val title: String,
+    /** unknown for books that were added by an older app version */
+    val libraryId: KomgaLibraryId? = null,
     val running: Boolean = false,
 )
+
+private fun TaskData.DownloadBook.toQueued() = QueuedDownload(bookId, title, libraryId)
 
 /**
  * Books waiting for a download or being downloaded, in download order. A book can be in the queue only once.
@@ -61,7 +66,7 @@ class DownloadQueue(private val repository: OfflineTasksRepository) {
             if (newBooks.isEmpty()) return 0
 
             repository.addDownloads(newBooks)
-            mutableEntries.update { current -> current + newBooks.map { QueuedDownload(it.bookId, it.title) } }
+            mutableEntries.update { current -> current + newBooks.map { it.toQueued() } }
             if (!active) downloadManager?.startDownloads(restart = true)
             newBooks.size
         }
@@ -170,7 +175,7 @@ class DownloadQueue(private val repository: OfflineTasksRepository) {
 
     private suspend fun load() {
         if (loaded) return
-        mutableEntries.value = repository.findDownloads().map { QueuedDownload(it.bookId, it.title) }
+        mutableEntries.value = repository.findDownloads().map { it.toQueued() }
         loaded = true
     }
 }

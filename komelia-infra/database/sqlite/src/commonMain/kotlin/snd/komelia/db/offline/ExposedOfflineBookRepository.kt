@@ -21,7 +21,10 @@ import snd.komelia.db.ExposedRepository
 import snd.komelia.db.offline.tables.OfflineBookMetadataTable
 import snd.komelia.db.offline.tables.OfflineBookTable
 import snd.komelia.db.offline.tables.OfflineReadProgressTable
+import snd.komelia.db.offline.tables.OfflineSeriesMetadataTable
+import snd.komelia.db.offline.tables.OfflineSeriesTable
 import snd.komelia.formatDecimal
+import snd.komelia.offline.book.model.DownloadedBook
 import snd.komelia.offline.book.model.OfflineBook
 import snd.komelia.offline.book.repository.OfflineBookRepository
 import snd.komga.client.book.KomgaBookId
@@ -109,6 +112,45 @@ class ExposedOfflineBookRepository(database: Database) : OfflineBookRepository, 
                 .selectAll()
                 .where { bookTable.id.inList(ids.map { it.value }) }
                 .map { it.toModel() }
+        }
+    }
+
+    override suspend fun findAllDownloaded(userId: KomgaUserId): List<DownloadedBook> {
+        val seriesTable = OfflineSeriesTable
+        val seriesMetadataTable = OfflineSeriesMetadataTable
+        return transaction {
+            bookTable
+                .join(bookMetadataTable, JoinType.LEFT, bookTable.id, bookMetadataTable.bookId)
+                .join(seriesTable, JoinType.LEFT, bookTable.seriesId, seriesTable.id)
+                .join(seriesMetadataTable, JoinType.LEFT, bookTable.seriesId, seriesMetadataTable.seriesId)
+                .join(
+                    otherTable = readProgressTable,
+                    joinType = JoinType.LEFT,
+                    onColumn = bookTable.id,
+                    otherColumn = readProgressTable.bookId,
+                    additionalConstraint = { readProgressTable.userId.eq(userId.value) }
+                )
+                .select(
+                    bookTable.id, bookTable.seriesId, bookTable.libraryId, bookTable.name, bookTable.fileSize,
+                    bookTable.remoteUnavailable, bookMetadataTable.title, seriesTable.name, seriesMetadataTable.title,
+                    readProgressTable.completed
+                )
+                .orderBy(bookMetadataTable.numberSort to SortOrder.ASC, bookTable.number to SortOrder.ASC)
+                .map {
+                    DownloadedBook(
+                        id = KomgaBookId(it[bookTable.id]),
+                        seriesId = KomgaSeriesId(it[bookTable.seriesId]),
+                        libraryId = KomgaLibraryId(it[bookTable.libraryId]),
+                        // rows of a left join can be missing
+                        title = it.getOrNull(bookMetadataTable.title) ?: it[bookTable.name],
+                        seriesTitle = it.getOrNull(seriesMetadataTable.title)
+                            ?: it.getOrNull(seriesTable.name)
+                            ?: it[bookTable.seriesId],
+                        sizeBytes = it[bookTable.fileSize],
+                        isRead = it.getOrNull(readProgressTable.completed) ?: false,
+                        remoteUnavailable = it[bookTable.remoteUnavailable],
+                    )
+                }
         }
     }
 

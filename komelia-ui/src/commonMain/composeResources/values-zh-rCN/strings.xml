@@ -531,7 +531,6 @@
     <string name="settings_image_onnxruntime_upscale_tiling_desc">将图像分割成指定大小的小区域，并分别进行放大处理\n随后将放大后的小区域重新拼接成一张完整的放大图像\n这种方法有助于在处理大尺寸图像时进行放大，同时避免显存（VRAM）耗尽</string>
     <string name="settings_offline_mode_title">离线模式</string>
     <string name="settings_offline_mode_users_tab">用户</string>
-    <string name="settings_offline_mode_downloads_tab">下载</string>
     <string name="settings_offline_mode_logs_tab">日志</string>
     <string name="settings_offline_mode_storage_location">存储位置</string>
     <string name="settings_offline_mode_storage_location_change">更改位置</string>

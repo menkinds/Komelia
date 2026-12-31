@@ -100,7 +100,11 @@ sealed interface TaskData {
 
     @Serializable
     @SerialName("DownloadBook")
-    data class DownloadBook(val bookId: KomgaBookId, val title: String = "") : TaskData {
+    data class DownloadBook(
+        val bookId: KomgaBookId,
+        val title: String = "",
+        val libraryId: KomgaLibraryId? = null,
+    ) : TaskData {
         override val uniqueName = "DownloadBook_${bookId}"
     }
 

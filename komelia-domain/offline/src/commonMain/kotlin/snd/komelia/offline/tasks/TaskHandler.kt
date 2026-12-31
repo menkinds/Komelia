@@ -83,7 +83,7 @@ class TaskHandler(
 
                 val downloaded = bookRepository.findAll(task.seriesId).associateBy { it.id }
                 books.filter { downloaded[it.id]?.isUpToDate(it) != true }
-                    .map { DownloadBook(it.id, it.metadata.title) }
+                    .map { DownloadBook(it.id, it.metadata.title, it.libraryId) }
                     .let { taskEmitter.downloadBooks(it) }
             }
 

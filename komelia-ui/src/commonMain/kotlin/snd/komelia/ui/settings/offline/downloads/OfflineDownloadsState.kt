@@ -3,12 +3,13 @@ package snd.komelia.ui.settings.offline.downloads
 import coil3.PlatformContext
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -24,7 +25,8 @@ import snd.komga.client.book.KomgaBookId
 
 class OfflineDownloadsState(
     downloadEvents: SharedFlow<DownloadEvent>,
-    val queue: StateFlow<List<QueuedDownload>>,
+    allQueued: StateFlow<List<QueuedDownload>>,
+    hiddenLibraryIds: Flow<Set<String>>,
     platformContext: PlatformContext,
     private val taskEmitter: OfflineTaskEmitter,
     private val settingsRepository: OfflineSettingsRepository,
@@ -32,7 +34,14 @@ class OfflineDownloadsState(
 ) {
     private val internalDownloadDir = getDefaultInternalDownloadsDir(platformContext)
     private val downloadsMap = MutableStateFlow<Map<KomgaBookId, DownloadEvent>>(emptyMap())
-    val downloads = downloadsMap.map { it.values }
+
+    // titles of the locked 19+ libraries are not shown
+    val queue = combine(allQueued, hiddenLibraryIds) { queue, hidden ->
+        queue.filter { it.libraryId?.value !in hidden }
+    }.stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
+    val downloads = combine(downloadsMap, hiddenLibraryIds) { events, hidden ->
+        events.values.filter { it.libraryId()?.value !in hidden }
+    }
         .stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
 
     val storageLocation = settingsRepository.getDownloadDirectory()
@@ -82,6 +91,12 @@ class OfflineDownloadsState(
     fun onCancelAll() {
         coroutineScope.launch { taskEmitter.cancelBookDownloads(queue.value.map { it.bookId }) }
     }
+}
+
+private fun DownloadEvent.libraryId() = when (this) {
+    is BookDownloadProgress -> book.libraryId
+    is BookDownloadCompleted -> book.libraryId
+    is BookDownloadError -> book?.libraryId
 }
 
 internal data class DefaultDownloadStorageLocation(

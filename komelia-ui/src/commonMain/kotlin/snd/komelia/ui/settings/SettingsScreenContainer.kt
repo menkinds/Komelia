@@ -40,17 +40,19 @@ import snd.komelia.ui.platform.VerticalScrollbar
 @Composable
 fun SettingsScreenContainer(
     title: String,
+    /** false if the content scrolls by itself (lazy lists) */
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val platform = LocalPlatform.current
     when (platform) {
-        MOBILE -> MobileContainer(title, content)
-        DESKTOP -> DesktopContainer(title, content)
+        MOBILE -> MobileContainer(title, scrollable, content)
+        DESKTOP -> DesktopContainer(title, scrollable, content)
     }
 }
 
 @Composable
-private fun MobileContainer(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun MobileContainer(title: String, scrollable: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val navigator = LocalNavigator.currentOrThrow
     Column(Modifier.padding()) {
         PlatformTitleBar()
@@ -68,7 +70,9 @@ private fun MobileContainer(title: String, content: @Composable ColumnScope.() -
         HorizontalDivider()
 
         Column(
-            modifier = Modifier.weight(1f, false).imePadding().verticalScroll(rememberScrollState()).padding(10.dp),
+            modifier = Modifier.weight(1f, false).imePadding()
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             content()
@@ -80,13 +84,13 @@ private fun MobileContainer(title: String, content: @Composable ColumnScope.() -
 }
 
 @Composable
-private fun DesktopContainer(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun DesktopContainer(title: String, scrollable: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
     Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
-        Box(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+        Box(Modifier.fillMaxSize().then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)) {
             DesktopContent(title, content)
         }
-        VerticalScrollbar(scrollState, Modifier.align(Alignment.TopEnd))
+        if (scrollable) VerticalScrollbar(scrollState, Modifier.align(Alignment.TopEnd))
     }
 }
 

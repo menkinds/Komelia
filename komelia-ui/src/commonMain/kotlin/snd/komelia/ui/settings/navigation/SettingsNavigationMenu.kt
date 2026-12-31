@@ -36,6 +36,7 @@ import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_naviga
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_log_out_confirm
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_my_account
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_my_auth_activity
+import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_downloads
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_offline_mode
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_server_auth_activity
 import io.github.snd_r.komelia.ui.komelia_ui.generated.resources.settings_navigation_server_general
@@ -58,6 +59,7 @@ import snd.komelia.ui.settings.appearance.AppSettingsScreen
 import snd.komelia.ui.settings.authactivity.AuthenticationActivityScreen
 import snd.komelia.ui.settings.imagereader.ImageReaderSettingsScreen
 import snd.komelia.ui.settings.offline.OfflineSettingsScreen
+import snd.komelia.ui.settings.offline.downloads.DownloadsScreen
 import snd.komelia.ui.settings.server.ServerSettingsScreen
 import snd.komelia.ui.settings.updates.AppUpdatesScreen
 import snd.komelia.ui.settings.users.UsersScreen
@@ -112,6 +114,12 @@ fun SettingsNavigationMenu(
                 label = stringResource(Res.string.settings_navigation_offline_mode),
                 onClick = { onNavigation(OfflineSettingsScreen()) },
                 isSelected = currentScreen is OfflineSettingsScreen,
+                color = contentColor,
+            )
+            NavigationButton(
+                label = stringResource(Res.string.settings_navigation_downloads),
+                onClick = { onNavigation(DownloadsScreen()) },
+                isSelected = currentScreen is DownloadsScreen,
                 color = contentColor,
             )
         }
