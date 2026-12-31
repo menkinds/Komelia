@@ -1,5 +1,6 @@
 package snd.komelia.offline.book.repository
 
+import snd.komelia.offline.book.model.DownloadedBook
 import snd.komelia.offline.book.model.OfflineBook
 import snd.komga.client.book.KomgaBookId
 import snd.komga.client.library.KomgaLibraryId
@@ -12,6 +13,9 @@ interface OfflineBookRepository {
     suspend fun exists(id: KomgaBookId): Boolean
     suspend fun findIn(ids: Collection<KomgaBookId>): List<OfflineBook>
 
+
+    /** all books on this device in reading order, [userId] is used for the read status */
+    suspend fun findAllDownloaded(userId: KomgaUserId): List<DownloadedBook>
 
     suspend fun findFirstIdInSeriesOrNull(seriesId: KomgaSeriesId): KomgaBookId?
 

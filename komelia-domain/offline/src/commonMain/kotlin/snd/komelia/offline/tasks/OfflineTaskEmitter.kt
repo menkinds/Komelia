@@ -153,7 +153,8 @@ class OfflineTaskEmitter(
     /** adds books to the download queue, returns number of added books */
     suspend fun downloadBooks(books: Collection<DownloadBook>): Int = downloadQueue.add(books)
 
-    suspend fun downloadBook(bookId: KomgaBookId, title: String): Int = downloadBooks(listOf(DownloadBook(bookId, title)))
+    suspend fun downloadBook(bookId: KomgaBookId, title: String, libraryId: KomgaLibraryId): Int =
+        downloadBooks(listOf(DownloadBook(bookId, title, libraryId)))
 
     suspend fun cancelBookDownloads(bookIds: Collection<KomgaBookId>) = downloadQueue.cancel(bookIds)
 

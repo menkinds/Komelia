@@ -246,4 +246,4 @@ private val KomeliaBook.needsDownload get() = !downloaded || isLocalFileOutdated
 
 /** already downloaded books are skipped */
 suspend fun OfflineTaskEmitter.downloadSelected(books: List<KomeliaBook>) =
-    downloadBooks(books.filter { it.needsDownload }.map { TaskData.DownloadBook(it.id, it.metadata.title) })
+    downloadBooks(books.filter { it.needsDownload }.map { TaskData.DownloadBook(it.id, it.metadata.title, it.libraryId) })
